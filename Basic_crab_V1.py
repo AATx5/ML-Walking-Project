@@ -26,6 +26,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         min_z_threshold: float = 0.22,
         max_z_threshold: float = 0.22,
         ctrl_cost_weight: float = 0.1,
+        fall_cost: float = 20.0,
 
         **kwargs,
         ):
@@ -48,6 +49,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             min_z_threshold=min_z_threshold,
             max_z_threshold=max_z_threshold,
             ctrl_cost_weight=ctrl_cost_weight,
+            fall_cost=fall_cost,
             **kwargs,
         )
 
@@ -65,7 +67,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.max_z_threshold = max_z_threshold
         self.render_mode = render_mode 
         self.ctrl_cost_weight = ctrl_cost_weight
-
+        self.fall_cost = fall_cost
         MujocoEnv.__init__(
             self,
             xml_file,
@@ -108,6 +110,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 terminated = True
             else:
                 terminated = False
+
+            if terminated == True:
+                  reward += -self.fall_cost
 
             info = {
             "x_position": self.data.qpos[0],
