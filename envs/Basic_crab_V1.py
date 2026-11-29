@@ -7,13 +7,19 @@ from gymnasium.envs.mujoco import MujocoEnv
 from gymnasium.spaces import Box
 from sympy import Quaternion
 
-# full path to the xml in the models/ folder, so it is found no matter where the notebook runs from
-CRAB_XML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "spider_hexapod.xml")
+# the project folder (one level above envs/), used to find the xml no matter where the notebook runs from
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CRAB_XML = os.path.join(PROJECT_ROOT, "models", "spider_hexapod.xml")
 
 DEFAULT_CAMERA_CONFIG = {"trackbodyid": 1, "distance": 4.0}
 
 
 class SpiderEnv(MujocoEnv, utils.EzPickle):
+   
+    metadata = {
+        "render_modes": ["human", "rgb_array", "depth_array"],
+    }
+
     def __init__(self,
         xml_file: str = CRAB_XML,
         frame_skip: int = 5,
@@ -35,6 +41,11 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
         **kwargs,
         ):
+        # a relative path (like "models/spider_hexapod.xml" from the yaml) is taken relative to the project folder.
+        # Without this, MujocoEnv looks for it inside gymnasium's own assets folder and fails.
+        if not os.path.isabs(xml_file):
+            xml_file = os.path.join(PROJECT_ROOT, xml_file)
+
 #------------------------------------- king idk what this do, somthing about init 
         utils.EzPickle.__init__(
             self,
@@ -83,7 +94,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             **kwargs,
         )
 
-        # +2 because the target velocity [vx, vy] is part of the observation (the policy must know where to go)
+        # +2 because the target velocity [vx, vy] is part of the observation 
         obs_size = self.data.qpos.size + self.data.qvel.size + 2
 
         self.observation_space = Box(
@@ -98,7 +109,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             observation = self._get_obs()
 
             # you can call and find the velocity of any joint in the model using self.data.joint("joint_name").qvel[0]
-            #x_velocity = self.data.joint("front_left_hip_joint").qvel[0]
+            # for exapmle: x_velocity = self.data.joint("front_left_hip_joint").qvel[0]
             x_velocity = self.data.joint("root").qvel[0]
             y_velocity = self.data.joint("root").qvel[1]
             z_position = self.data.joint("root").qpos[2]
@@ -129,6 +140,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             "target_y_velocity": self.target_velocity[1],
             "velocity_error": np.linalg.norm(self.target_velocity - np.array([x_velocity, y_velocity])),
         }
+
+            if self.render_mode == "human":
+                self.render()
 
             return observation, reward, terminated, False, info
 

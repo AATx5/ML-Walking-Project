@@ -1,0 +1,18 @@
+xml_file: models/spider_hexapod.xml   # relative to the project root
+frame_skip: 5
+default_camera_config:
+  trackbodyid: 1
+  distance: 4.0
+velocity_reward_weight: 4.0
+velocity_sigma: 0.25
+min_target_speed: 0.2
+max_target_speed: 0.2
+healthy_reward: 1.0
+height_penalty_weight: 1.5
+roll_penalty_weight: 2
+main_body: 1
+reset_noise_scale: 0.1
+min_z_threshold: 0.22
+max_z_threshold: 0.22
+ctrl_cost_weight: 0.5
+fall_cost: 50.0
