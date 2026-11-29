@@ -196,23 +196,23 @@
   </worldbody>
 
   <actuator>
-    <position class="spider" name="front_left_hip_joint" joint="front_left_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="front_left_femur_joint" joint="front_left_femur_joint" ctrlrange="-1.5 1.5"/>
+    <position class="spider" name="front_left_hip_joint" joint="front_left_hip_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="front_left_femur_joint" joint="front_left_femur_joint" ctrlrange="-2 2"/>
     <position class="spider" name="front_left_knee_joint" joint="front_left_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="front_right_hip_joint" joint="front_right_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="front_right_femur_joint" joint="front_right_femur_joint" ctrlrange="-1.5 1.5"/>
+    <position class="spider" name="front_right_hip_joint" joint="front_right_hip_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="front_right_femur_joint" joint="front_right_femur_joint" ctrlrange="-2 2"/>
     <position class="spider" name="front_right_knee_joint" joint="front_right_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="middle_left_hip_joint" joint="middle_left_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="middle_left_femur_joint" joint="middle_left_femur_joint" ctrlrange="-1.5 1.5"/>
+    <position class="spider" name="middle_left_hip_joint" joint="middle_left_hip_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="middle_left_femur_joint" joint="middle_left_femur_joint" ctrlrange="-2 2"/>
     <position class="spider" name="middle_left_knee_joint" joint="middle_left_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="middle_right_hip_joint" joint="middle_right_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="middle_right_femur_joint" joint="middle_right_femur_joint" ctrlrange="-1.5 1.5"/>
+    <position class="spider" name="middle_right_hip_joint" joint="middle_right_hip_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="middle_right_femur_joint" joint="middle_right_femur_joint" ctrlrange="-2 2"/>
     <position class="spider" name="middle_right_knee_joint" joint="middle_right_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="rear_left_hip_joint" joint="rear_left_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="rear_left_femur_joint" joint="rear_left_femur_joint" ctrlrange="-1.5 1.5"/>
+    <position class="spider" name="rear_left_hip_joint" joint="rear_left_hip_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="rear_left_femur_joint" joint="rear_left_femur_joint" ctrlrange="-2 2"/>
     <position class="spider" name="rear_left_knee_joint" joint="rear_left_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="rear_right_hip_joint" joint="rear_right_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="rear_right_femur_joint" joint="rear_right_femur_joint" ctrlrange="-1.5 1.5"/>
+    <position class="spider" name="rear_right_hip_joint" joint="rear_right_hip_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="rear_right_femur_joint" joint="rear_right_femur_joint" ctrlrange="-2 2"/>
     <position class="spider" name="rear_right_knee_joint" joint="rear_right_knee_joint" ctrlrange="-2 2"/>
   </actuator>
 

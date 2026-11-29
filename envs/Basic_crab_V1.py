@@ -187,9 +187,15 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             return reward
     
     def Quaternion2angle(self, w, x, y, z):
-        matrix = Quaternion(w, x, y, z)
-        roll, pitch, yaw = matrix.to_euler("xyz")
-        return roll, pitch, yaw
+            w, x, y, z = self.data.qpos[3:7]
+
+            # roll  = spin around the nose axis (0 = wings level)
+            # pitch = angle of the nose above the x-y plane (0 = level, positive = nose up)
+            # yaw   = angle of the nose in the x-y plane (0 = along +x, positive turns toward +y)
+            roll = np.arctan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+            pitch = np.arcsin(np.clip(2.0 * (z * x - w * y), -1.0, 1.0))
+            yaw = np.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+            return roll, pitch, yaw
 
     def _get_obs(self):
             position = self.data.qpos.flatten()
