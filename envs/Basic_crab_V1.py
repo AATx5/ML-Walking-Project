@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 
 from gymnasium import utils
@@ -5,12 +7,15 @@ from gymnasium.envs.mujoco import MujocoEnv
 from gymnasium.spaces import Box
 from sympy import Quaternion
 
+# full path to the xml in the models/ folder, so it is found no matter where the notebook runs from
+CRAB_XML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "spider_hexapod.xml")
+
 DEFAULT_CAMERA_CONFIG = {"trackbodyid": 1, "distance": 4.0}
 
 
 class SpiderEnv(MujocoEnv, utils.EzPickle):
     def __init__(self,
-        xml_file: str = "./spider_hexapod.xml",
+        xml_file: str = CRAB_XML,
         frame_skip: int = 5,
         default_camera_config: dict[str, float | int] = DEFAULT_CAMERA_CONFIG,
         render_mode=None,
