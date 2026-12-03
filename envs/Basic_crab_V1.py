@@ -122,7 +122,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             )
 
             # Set terminated to if the robots height is less than 0.1
-            if (self.data.qpos[2] < self.min_z_threshold):
+            if (self.data.qpos[2] < 0.07):
                 terminated = True
             else:
                 terminated = False
