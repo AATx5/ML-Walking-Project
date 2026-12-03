@@ -1,3 +1,4 @@
+from envs.Basic_crab_V1 import SpiderEnv
 import argparse, os, shutil, yaml
 import gymnasium as gym
 from stable_baselines3 import PPO
@@ -19,10 +20,11 @@ def main():
     shutil.copy(a.config, run_dir)          # keeps config with the results
 
     kwargs = yaml.safe_load(open(a.config))
-    gym.register(id="Basic_crab_V1", entry_point="envs.Basic_crab_V1:SpiderEnv",
-                max_episode_steps=2000, kwargs=kwargs)
 
-    env = make_vec_env("Basic_crab_V1", n_envs=a.n_envs, vec_env_cls=SubprocVecEnv)
+    def make_env():
+        return gym.wrappers.TimeLimit(SpiderEnv(**kwargs), max_episode_steps=2000)
+
+    env = make_vec_env(make_env, n_envs=a.n_envs, vec_env_cls=SubprocVecEnv)
     env = VecNormalize(env, norm_obs=True, norm_reward=True)
     model = PPO("MlpPolicy", env, device="cpu", verbose=1,
                 tensorboard_log=os.path.join(run_dir, "tb"))
