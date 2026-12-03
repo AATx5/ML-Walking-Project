@@ -6,9 +6,13 @@
     femur  negative = lift femur up,      positive = push femur down
     knee   negative = swing foot outward, positive = tuck foot inward
 
-  Actuators: 12 position servos named after their joints (kp=40, kv=1,
+  Hips are ball-like: each leg attaches with THREE rotations at the body, the hip (yaw, +-80 deg),
+  the roll (twist about the leg's own axis, +-57 deg) and the femur (pitch, +-109 deg), then the knee (+-149 deg).
+  A small gold ball marks each hip pivot (visual only).
+
+  Actuators: 16 position servos named after their joints (kp=40, kv=1,
   force limit +-20 N*m), mirroring the Gazebo JointPositionController setup.
-  data.ctrl order = FL hip/femur/knee, FR ..., RL ..., RR ...
+  data.ctrl order = FL hip/roll/femur/knee, FR ..., RL ..., RR ... (4 per leg)
 
   Body-ground contact (replaces the Gazebo /spider/body_touching_ground topic):
     sensor "body_touch" > 0  <=>  the main body is touching something.
@@ -32,6 +36,7 @@
     <material name="body_black" rgba="0.12 0.12 0.14 1"/>
     <material name="leg_red" rgba="0.75 0.12 0.10 1"/>
     <material name="joint_grey" rgba="0.55 0.55 0.58 1"/>
+    <material name="hip_ball" rgba="0.95 0.75 0.15 1"/>
   </asset>
 
   <default>
@@ -69,17 +74,19 @@
 
       <!-- ================= front_left ================= -->
       <body name="front_left_coxa" pos="0.13 0.13 0" euler="0 0 0.785398">
-        <joint name="front_left_hip_joint" axis="0 0 1" range="-0.785398 0.785398"/>
+        <joint name="front_left_hip_joint" axis="0 0 1" range="-1.4 1.4"/>
+        <joint name="front_left_roll_joint" axis="1 0 0" range="-1.0 1.0"/>
         <inertial pos="0.025 0 0" mass="0.05" diaginertia="1e-05 1.54167e-05 1.54167e-05"/>
         <geom class="coxa" fromto="0 0 0 0.05 0 0" size="0.02"/>
+        <geom name="front_left_hip_ball" type="sphere" size="0.01" material="hip_ball" density="0" contype="0" conaffinity="0"/>
 
         <body name="front_left_femur" pos="0.05 0 0">
-          <joint name="front_left_femur_joint" axis="0 1 0" range="-1.5 1.5"/>
+          <joint name="front_left_femur_joint" axis="0 1 0" range="-1.9 1.9"/>
           <inertial pos="0.075 0 0" mass="0.1" diaginertia="1.5e-05 0.000195 0.000195"/>
           <geom class="femur" pos="0.075 0 0" size="0.075 0.015 0.015"/>
 
           <body name="front_left_tibia" pos="0.15 0 0">
-            <joint name="front_left_knee_joint" axis="0 1 0" range="-2 2"/>
+            <joint name="front_left_knee_joint" axis="0 1 0" range="-2.6 2.6"/>
             <inertial pos="0 0 -0.1" mass="0.08" diaginertia="0.000269547 0.000269547 5.76e-06"/>
             <geom class="tibia" fromto="0 0 0 0 0 -0.2" size="0.012"/>
             <geom class="foot" name="front_left_foot" pos="0 0 -0.2" size="0.02"/>
@@ -89,17 +96,19 @@
       </body>
       <!-- ================= front_right ================= -->
       <body name="front_right_coxa" pos="0.13 -0.13 0" euler="0 0 -0.785398">
-        <joint name="front_right_hip_joint" axis="0 0 1" range="-0.785398 0.785398"/>
+        <joint name="front_right_hip_joint" axis="0 0 1" range="-1.4 1.4"/>
+        <joint name="front_right_roll_joint" axis="1 0 0" range="-1.0 1.0"/>
         <inertial pos="0.025 0 0" mass="0.05" diaginertia="1e-05 1.54167e-05 1.54167e-05"/>
         <geom class="coxa" fromto="0 0 0 0.05 0 0" size="0.02"/>
+        <geom name="front_right_hip_ball" type="sphere" size="0.01" material="hip_ball" density="0" contype="0" conaffinity="0"/>
 
         <body name="front_right_femur" pos="0.05 0 0">
-          <joint name="front_right_femur_joint" axis="0 1 0" range="-1.5 1.5"/>
+          <joint name="front_right_femur_joint" axis="0 1 0" range="-1.9 1.9"/>
           <inertial pos="0.075 0 0" mass="0.1" diaginertia="1.5e-05 0.000195 0.000195"/>
           <geom class="femur" pos="0.075 0 0" size="0.075 0.015 0.015"/>
 
           <body name="front_right_tibia" pos="0.15 0 0">
-            <joint name="front_right_knee_joint" axis="0 1 0" range="-2 2"/>
+            <joint name="front_right_knee_joint" axis="0 1 0" range="-2.6 2.6"/>
             <inertial pos="0 0 -0.1" mass="0.08" diaginertia="0.000269547 0.000269547 5.76e-06"/>
             <geom class="tibia" fromto="0 0 0 0 0 -0.2" size="0.012"/>
             <geom class="foot" name="front_right_foot" pos="0 0 -0.2" size="0.02"/>
@@ -109,17 +118,19 @@
       </body>
       <!-- ================= rear_left ================= -->
       <body name="rear_left_coxa" pos="-0.13 0.13 0" euler="0 0 2.35619">
-        <joint name="rear_left_hip_joint" axis="0 0 1" range="-0.785398 0.785398"/>
+        <joint name="rear_left_hip_joint" axis="0 0 1" range="-1.4 1.4"/>
+        <joint name="rear_left_roll_joint" axis="1 0 0" range="-1.0 1.0"/>
         <inertial pos="0.025 0 0" mass="0.05" diaginertia="1e-05 1.54167e-05 1.54167e-05"/>
         <geom class="coxa" fromto="0 0 0 0.05 0 0" size="0.02"/>
+        <geom name="rear_left_hip_ball" type="sphere" size="0.01" material="hip_ball" density="0" contype="0" conaffinity="0"/>
 
         <body name="rear_left_femur" pos="0.05 0 0">
-          <joint name="rear_left_femur_joint" axis="0 1 0" range="-1.5 1.5"/>
+          <joint name="rear_left_femur_joint" axis="0 1 0" range="-1.9 1.9"/>
           <inertial pos="0.075 0 0" mass="0.1" diaginertia="1.5e-05 0.000195 0.000195"/>
           <geom class="femur" pos="0.075 0 0" size="0.075 0.015 0.015"/>
 
           <body name="rear_left_tibia" pos="0.15 0 0">
-            <joint name="rear_left_knee_joint" axis="0 1 0" range="-2 2"/>
+            <joint name="rear_left_knee_joint" axis="0 1 0" range="-2.6 2.6"/>
             <inertial pos="0 0 -0.1" mass="0.08" diaginertia="0.000269547 0.000269547 5.76e-06"/>
             <geom class="tibia" fromto="0 0 0 0 0 -0.2" size="0.012"/>
             <geom class="foot" name="rear_left_foot" pos="0 0 -0.2" size="0.02"/>
@@ -129,17 +140,19 @@
       </body>
       <!-- ================= rear_right ================= -->
       <body name="rear_right_coxa" pos="-0.13 -0.13 0" euler="0 0 -2.35619">
-        <joint name="rear_right_hip_joint" axis="0 0 1" range="-0.785398 0.785398"/>
+        <joint name="rear_right_hip_joint" axis="0 0 1" range="-1.4 1.4"/>
+        <joint name="rear_right_roll_joint" axis="1 0 0" range="-1.0 1.0"/>
         <inertial pos="0.025 0 0" mass="0.05" diaginertia="1e-05 1.54167e-05 1.54167e-05"/>
         <geom class="coxa" fromto="0 0 0 0.05 0 0" size="0.02"/>
+        <geom name="rear_right_hip_ball" type="sphere" size="0.01" material="hip_ball" density="0" contype="0" conaffinity="0"/>
 
         <body name="rear_right_femur" pos="0.05 0 0">
-          <joint name="rear_right_femur_joint" axis="0 1 0" range="-1.5 1.5"/>
+          <joint name="rear_right_femur_joint" axis="0 1 0" range="-1.9 1.9"/>
           <inertial pos="0.075 0 0" mass="0.1" diaginertia="1.5e-05 0.000195 0.000195"/>
           <geom class="femur" pos="0.075 0 0" size="0.075 0.015 0.015"/>
 
           <body name="rear_right_tibia" pos="0.15 0 0">
-            <joint name="rear_right_knee_joint" axis="0 1 0" range="-2 2"/>
+            <joint name="rear_right_knee_joint" axis="0 1 0" range="-2.6 2.6"/>
             <inertial pos="0 0 -0.1" mass="0.08" diaginertia="0.000269547 0.000269547 5.76e-06"/>
             <geom class="tibia" fromto="0 0 0 0 0 -0.2" size="0.012"/>
             <geom class="foot" name="rear_right_foot" pos="0 0 -0.2" size="0.02"/>
@@ -151,18 +164,22 @@
   </worldbody>
 
   <actuator>
-    <position class="spider" name="front_left_hip_joint" joint="front_left_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="front_left_femur_joint" joint="front_left_femur_joint" ctrlrange="-1.5 1.5"/>
-    <position class="spider" name="front_left_knee_joint" joint="front_left_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="front_right_hip_joint" joint="front_right_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="front_right_femur_joint" joint="front_right_femur_joint" ctrlrange="-1.5 1.5"/>
-    <position class="spider" name="front_right_knee_joint" joint="front_right_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="rear_left_hip_joint" joint="rear_left_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="rear_left_femur_joint" joint="rear_left_femur_joint" ctrlrange="-1.5 1.5"/>
-    <position class="spider" name="rear_left_knee_joint" joint="rear_left_knee_joint" ctrlrange="-2 2"/>
-    <position class="spider" name="rear_right_hip_joint" joint="rear_right_hip_joint" ctrlrange="-0.785398 0.785398"/>
-    <position class="spider" name="rear_right_femur_joint" joint="rear_right_femur_joint" ctrlrange="-1.5 1.5"/>
-    <position class="spider" name="rear_right_knee_joint" joint="rear_right_knee_joint" ctrlrange="-2 2"/>
+    <position class="spider" name="front_left_hip_joint" joint="front_left_hip_joint" ctrlrange="-1.4 1.4"/>
+    <position class="spider" name="front_left_roll_joint" joint="front_left_roll_joint" ctrlrange="-1.0 1.0"/>
+    <position class="spider" name="front_left_femur_joint" joint="front_left_femur_joint" ctrlrange="-1.9 1.9"/>
+    <position class="spider" name="front_left_knee_joint" joint="front_left_knee_joint" ctrlrange="-2.6 2.6"/>
+    <position class="spider" name="front_right_hip_joint" joint="front_right_hip_joint" ctrlrange="-1.4 1.4"/>
+    <position class="spider" name="front_right_roll_joint" joint="front_right_roll_joint" ctrlrange="-1.0 1.0"/>
+    <position class="spider" name="front_right_femur_joint" joint="front_right_femur_joint" ctrlrange="-1.9 1.9"/>
+    <position class="spider" name="front_right_knee_joint" joint="front_right_knee_joint" ctrlrange="-2.6 2.6"/>
+    <position class="spider" name="rear_left_hip_joint" joint="rear_left_hip_joint" ctrlrange="-1.4 1.4"/>
+    <position class="spider" name="rear_left_roll_joint" joint="rear_left_roll_joint" ctrlrange="-1.0 1.0"/>
+    <position class="spider" name="rear_left_femur_joint" joint="rear_left_femur_joint" ctrlrange="-1.9 1.9"/>
+    <position class="spider" name="rear_left_knee_joint" joint="rear_left_knee_joint" ctrlrange="-2.6 2.6"/>
+    <position class="spider" name="rear_right_hip_joint" joint="rear_right_hip_joint" ctrlrange="-1.4 1.4"/>
+    <position class="spider" name="rear_right_roll_joint" joint="rear_right_roll_joint" ctrlrange="-1.0 1.0"/>
+    <position class="spider" name="rear_right_femur_joint" joint="rear_right_femur_joint" ctrlrange="-1.9 1.9"/>
+    <position class="spider" name="rear_right_knee_joint" joint="rear_right_knee_joint" ctrlrange="-2.6 2.6"/>
   </actuator>
 
   <sensor>
@@ -185,24 +202,32 @@
     <!-- joints -->
     <jointpos name="front_left_hip_joint_pos" joint="front_left_hip_joint"/>
     <jointvel name="front_left_hip_joint_vel" joint="front_left_hip_joint"/>
+    <jointpos name="front_left_roll_joint_pos" joint="front_left_roll_joint"/>
+    <jointvel name="front_left_roll_joint_vel" joint="front_left_roll_joint"/>
     <jointpos name="front_left_femur_joint_pos" joint="front_left_femur_joint"/>
     <jointvel name="front_left_femur_joint_vel" joint="front_left_femur_joint"/>
     <jointpos name="front_left_knee_joint_pos" joint="front_left_knee_joint"/>
     <jointvel name="front_left_knee_joint_vel" joint="front_left_knee_joint"/>
     <jointpos name="front_right_hip_joint_pos" joint="front_right_hip_joint"/>
     <jointvel name="front_right_hip_joint_vel" joint="front_right_hip_joint"/>
+    <jointpos name="front_right_roll_joint_pos" joint="front_right_roll_joint"/>
+    <jointvel name="front_right_roll_joint_vel" joint="front_right_roll_joint"/>
     <jointpos name="front_right_femur_joint_pos" joint="front_right_femur_joint"/>
     <jointvel name="front_right_femur_joint_vel" joint="front_right_femur_joint"/>
     <jointpos name="front_right_knee_joint_pos" joint="front_right_knee_joint"/>
     <jointvel name="front_right_knee_joint_vel" joint="front_right_knee_joint"/>
     <jointpos name="rear_left_hip_joint_pos" joint="rear_left_hip_joint"/>
     <jointvel name="rear_left_hip_joint_vel" joint="rear_left_hip_joint"/>
+    <jointpos name="rear_left_roll_joint_pos" joint="rear_left_roll_joint"/>
+    <jointvel name="rear_left_roll_joint_vel" joint="rear_left_roll_joint"/>
     <jointpos name="rear_left_femur_joint_pos" joint="rear_left_femur_joint"/>
     <jointvel name="rear_left_femur_joint_vel" joint="rear_left_femur_joint"/>
     <jointpos name="rear_left_knee_joint_pos" joint="rear_left_knee_joint"/>
     <jointvel name="rear_left_knee_joint_vel" joint="rear_left_knee_joint"/>
     <jointpos name="rear_right_hip_joint_pos" joint="rear_right_hip_joint"/>
     <jointvel name="rear_right_hip_joint_vel" joint="rear_right_hip_joint"/>
+    <jointpos name="rear_right_roll_joint_pos" joint="rear_right_roll_joint"/>
+    <jointvel name="rear_right_roll_joint_vel" joint="rear_right_roll_joint"/>
     <jointpos name="rear_right_femur_joint_pos" joint="rear_right_femur_joint"/>
     <jointvel name="rear_right_femur_joint_vel" joint="rear_right_femur_joint"/>
     <jointpos name="rear_right_knee_joint_pos" joint="rear_right_knee_joint"/>
@@ -210,6 +235,6 @@
   </sensor>
 
   <keyframe>
-    <key name="stand"  qpos="0 0 0.222 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" ctrl="0 0 0 0 0 0 0 0 0 0 0 0"/>
+    <key name="stand"  qpos="0 0 0.222 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" ctrl="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"/>
   </keyframe>
 </mujoco>

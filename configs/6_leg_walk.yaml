@@ -1,4 +1,4 @@
-xml_file: models/spider_hexapod.xml   # relative to the project root
+xml_file: models/spider.xml   # relative to the project root
 frame_skip: 5
 default_camera_config:
   trackbodyid: 1
