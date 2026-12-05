@@ -25,19 +25,19 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         frame_skip: int = 5,
         default_camera_config: dict[str, float | int] = DEFAULT_CAMERA_CONFIG,
         render_mode=None,
-        velocity_reward_weight: float = 2.0,   # max reward for matching the target velocity
+        velocity_reward_weight: float = 4.0,   # max reward for matching the target velocity
         velocity_sigma: float = 0.25,          # how forgiving the match is (bigger = more forgiving)
-        min_target_speed: float = 0.2,         # m/s, slowest random target
-        max_target_speed: float = 0.8,         # m/s, fastest random target
-        healthy_reward: float = 1.0,
+        min_target_speed: float = 0.6,         # m/s, slowest random target
+        max_target_speed: float = 1.2,         # m/s, fastest random target
+        healthy_reward: float = 5.0,
         height_penalty_weight: float = 1.5,
         roll_penalty_weight: float = 2,
         main_body: int | str = 1,
         reset_noise_scale: float = 0.1,
-        min_z_threshold: float = 0.22,
-        max_z_threshold: float = 0.22,
+        min_z_threshold: float = 0.24,
+        max_z_threshold: float = 0.28,
         ctrl_cost_weight: float = 0.1,
-        fall_cost: float = 20.0,
+        fall_cost: float = 200.0,
 
         **kwargs,
         ):
@@ -121,8 +121,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 action=action,
             )
 
-            # Set terminated to if the robots height is less than 0.1
-            if (self.data.qpos[2] < 0.07):
+            # Set terminated to if the robots height is less than 0.2
+            if (self.data.qpos[2] < 0.22):
                 terminated = True
             else:
                 terminated = False
@@ -182,7 +182,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 height_penalty = 0
 
             # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
-            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
+            reward =  survival_time_reward - height_penalty - roll_penalty - action_penalty
 
             return reward
     
