@@ -34,8 +34,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         roll_penalty_weight: float = 2,
         main_body: int | str = 1,
         reset_noise_scale: float = 0.1,
-        min_z_threshold: float = 0.24,
-        max_z_threshold: float = 0.28,
+        min_z_threshold: float = 0.26,
+        max_z_threshold: float = 0.26,
         ctrl_cost_weight: float = 0.1,
         fall_cost: float = 200.0,
 
@@ -182,7 +182,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 height_penalty = 0
 
             # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
-            reward =  survival_time_reward - height_penalty - roll_penalty - action_penalty
+            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
 
             return reward
     
