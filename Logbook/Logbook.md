@@ -47,3 +47,21 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 1. Limit total movement per action with limited_action = action * (max_movement_value) it is normally a [-1,1] limit and this makes it [-limit,limit]
 2. An action smoothing penalty can be implemented a few ways, but one way that I like is self.action_rate_weight * np.sum(np.square(action - self.prev_action)) this one is good because it is based off all of the movements because it sums, it makes the values absolute, and it exponentially punishes large differences because of the square, encouraging it to make each movement incrementally in small steps.
 
+## Log 7 sean
+
+**setup:** Started on the Log 5 items. First added shared helpers: a prev_action variable (reset every episode, updated after the reward is computed) and _foot_contact(), which reads the four foot touch sensors. Fixed an ordering bug in step() where the reward was computed before the velocities existed. Then fixed the reset and the termination condition (items 4 and part of 7). Config values for this run come from configs/6_leg_walk.yaml, which override the defaults in the env file (healthy_reward 1.0, fall_cost 50, ctrl_cost_weight 0.05).
+
+**what was found:** The reset was adding random noise of +-0.1 to every position value, including the body's starting height (0.222 m) and orientation. The termination cutoff was a hardcoded height of 0.22 m, so many spawns started at or under it. Test: 50 resets with zero actions, count how many ended on step 1. Result: **23 of 50** ended on step 1 before the fix.
+
+**changes:**
+1. Reset noise is now only applied to the 12 joint angles and joint velocities. The body starts at its exact start pose with zero velocity. Retest: **0 of 50** ended on step 1.
+2. Termination is now ground contact: the episode ends when any part except a foot touches the floor (_illegal_contact(), using the ground_plane geom and every geom named *_foot). The hardcoded 0.22 m height cutoff is removed. Test: a robot flipped upside down on the floor terminates (True), and 0 of 50 normal resets terminate on step 1.
+
+**observation:** First short Unity test (4 envs, about 750 fps) was at the very start of training: ep_len_mean about 20 steps (0.2 s), ep_rew_mean about -10, policy std about 0.97. That is expected for a near-random policy. Full job (16 cores, 1M steps, 5 hr limit) submitted as job 2796055 and was waiting in the queue.
+
+**Takeaways:**
+- Check what ends episodes before tuning the reward. Almost half of the episodes were ending on step 1, which wastes training and adds a big fall penalty for nothing.
+- Ground-contact termination removes the sensitive height number, but the robot can now crouch without being terminated, so watch for the "sitting too low" behavior. If it shows up, raise the height penalty.
+- Observation size and action space did not change, so old checkpoints still load.
+
+**Next (from Log 5):** item 5 (velocity reward: standing still currently earns about 85% of the maximum at sigma 0.25, so try a smaller sigma), then item 1 (action smoothing), then items 2, 3 and 6 (foot air time, step length, no more than 3 feet down), and finally the simplified observation (7).
