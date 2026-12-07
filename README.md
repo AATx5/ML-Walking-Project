@@ -1,10 +1,9 @@
-# ML-Walking-Project
-
+# ML Walking Project
 
 Reinforcement learning (PPO, Stable-Baselines3) for a four-legged robot in MuJoCo. Goals:
-stand, walk in a commanded direction, and a Gradio / Hugging Face demo.
+stand, walk in a commanded direction, and build a Gradio / Hugging Face demo.
 
-## Setup
+## Setup (local)
 
 ```bash
 python -m venv .venv
@@ -14,41 +13,77 @@ pip install -r requirements.txt
 
 ## Train on Unity (Slurm)
 
-Log in, then from the repo folder:
+### One-time setup on Unity
 
 ```bash
 module load conda/latest
 conda activate walker
-git pull
-sbatch slurm/train.sbatch
+mkdir -p logs
 ```
 
-Check the job and its log:
+### Each session
+
+```bash
+cd ~/ondemand/data/sys/myjobs/projects/default/1/ML-Walking-Project
+module load conda/latest
+conda activate walker
+git pull
+```
+
+### Submit a job
+
+Never run `train.py` directly on the login node. Submit it with `sbatch`. Anything typed after the
+script name is passed on to `train.py`, and a later option overrides the defaults in the script.
+
+```bash
+# new run (defaults: 16 cores, 1,000,000 steps)
+sbatch slurm/train.sbatch
+
+# new run with a different number of steps
+sbatch slurm/train.sbatch --steps 5000000
+
+# use a different config file
+sbatch slurm/train.sbatch --config configs/other_experiment.yaml
+
+# resume from a previous run (replace 2796055 with the previous job number)
+sbatch slurm/train.sbatch --resume outputs/run_2796055/final --resume-stats outputs/run_2796055/vecnormalize.pkl
+
+# short test: 4 cores, 30 minutes, 20,000 steps
+sbatch -c 4 -t 00:30:00 slurm/train.sbatch --steps 20000
+```
+
+Resource options (`-c`, `-t`, `--mem`) go before `slurm/train.sbatch`. Training options go after it.
+
+### Monitor a job
 
 ```bash
 squeue --me
 tail -f logs/hexapod-ppo-<jobid>.out
+scancel <jobid>
 ```
 
-### New run
+`PD` means the job is waiting in the queue and `R` means it is running. The log file only appears once
+the job starts. The job keeps running if the terminal disconnects.
 
-The last line of `slurm/train.sbatch` should be:
+## Get the results
+
+Each run saves to `outputs/run_<jobid>/` on Unity: `final.zip`, `vecnormalize.pkl`, checkpoints, `tb/`
+and a copy of the config. Pack the useful files and download them from the Unity OnDemand file browser:
 
 ```bash
-python train.py --run-name "run_${SLURM_JOB_ID}" --n-envs $SLURM_CPUS_PER_TASK --steps ${STEPS:-1000000}
+cd outputs
+tar -czf run_<jobid>.tar.gz run_<jobid>/final.zip run_<jobid>/vecnormalize.pkl run_<jobid>/tb run_<jobid>/*.yaml
 ```
 
-### Resume from a previous run
-
-Add the two resume flags, replacing `###` with the previous run number:
+Unpack into `outputs/` on your laptop:
 
 ```bash
-python train.py --run-name "run_${SLURM_JOB_ID}" --n-envs $SLURM_CPUS_PER_TASK --steps ${STEPS:-1000000} --resume outputs/run_###/final --resume-stats outputs/run_###/vecnormalize.pkl
+tar -xzf run_<jobid>.tar.gz -C outputs
 ```
 
-## Results and evaluation
+## View results
 
-Download `outputs/run_<jobid>/` from Unity, then view training curves:
+Training curves:
 
 ```bash
 tensorboard --logdir outputs/tb
