@@ -57,7 +57,7 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 1. Reset noise is now only applied to the 12 joint angles and joint velocities. The body starts at its exact start pose with zero velocity. Retest: **0 of 50** ended on step 1.
 2. Termination is now ground contact: the episode ends when any part except a foot touches the floor (_illegal_contact(), using the ground_plane geom and every geom named *_foot). The hardcoded 0.22 m height cutoff is removed. Test: a robot flipped upside down on the floor terminates (True), and 0 of 50 normal resets terminate on step 1.
 
-**observation:** First short Unity test (4 envs, about 750 fps) was at the very start of training: ep_len_mean about 20 steps (0.2 s), ep_rew_mean about -10, policy std about 0.97. That is expected for a near-random policy. Full job (16 cores, 1M steps, 5 hr limit) submitted as job 2796055 and was waiting in the queue.
+**observation:** First short Unity test (4 envs, about 750 fps) was at the very start of training: ep_len_mean about 20 steps (0.2 s), ep_rew_mean about -10, policy std about 0.97. That is expected for a near-random policy. Full job (16 cores, 1M steps, 5 hr limit) submitted as job 2796055 and was waiting in the queue. **result**: 1M steps, ep_len_mean 18 to 36, ep_rew_mean -20 to +20, explained_variance 0.58.
 
 **Takeaways:**
 - Check what ends episodes before tuning the reward. Almost half of the episodes were ending on step 1, which wastes training and adds a big fall penalty for nothing.
@@ -65,3 +65,4 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 - Observation size and action space did not change, so old checkpoints still load.
 
 **Next (from Log 5):** item 5 (velocity reward: standing still currently earns about 85% of the maximum at sigma 0.25, so try a smaller sigma), then item 1 (action smoothing), then items 2, 3 and 6 (foot air time, step length, no more than 3 feet down), and finally the simplified observation (7).
+
