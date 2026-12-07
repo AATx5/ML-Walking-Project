@@ -31,6 +31,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         velocity_sigma: float = 0.15,          # how forgiving the match is (bigger = more forgiving)
         min_target_speed: float = 0.6,         # m/s, slowest random target
         max_target_speed: float = 1.2,         # m/s, fastest random target
+        target_velocity=None,                  # [vx, vy] in m/s from the yaml; None = random target every episode
+        joint_vel_weight: float = 1e-4,        # penalty weight on squared joint speeds
         healthy_reward: float = 5.0,
         height_penalty_weight: float = 1.5,
         roll_penalty_weight: float = 2,
@@ -179,7 +181,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             return observation, reward, terminated, False, info
 
-    def get_reward(self, x_velocity: float, y_velocity: float, z_position: float, action, contacts):
+    def get_reward(self, x_velocity: float, y_velocity: float, z_position: float, joint_vels, action, contacts):
 
             # velocity_reward = how well the real x-y velocity matches the target x-y velocity.
             # velocity_error is the length of the difference vector: 0 = perfect match,
@@ -225,10 +227,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             else:
                 height_penalty = 0
 
-            # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
-            reward = (velocity_reward + survival_time_reward - height_penalty 
+            # total reward = velocity_reward + survival_time_reward - every penalty
+            reward = (velocity_reward + survival_time_reward - height_penalty
                       - roll_penalty - action_penalty - action_rate_penalty
-                      - contacts_penalty)
+                      - contacts_penalty - joint_vel_penalty)
             # im saveing this action for the movement smoothment
             self.prev_action = action
 
