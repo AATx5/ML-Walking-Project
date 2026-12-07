@@ -82,3 +82,23 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 - Observation size and action space did not change, so old checkpoints still load.
 
 **Next (from Log 5):** item 5 (velocity reward: standing still currently earns about 85% of the maximum at sigma 0.25, so try a smaller sigma), then item 1 (action smoothing), then items 2, 3 and 6 (foot air time, step length, no more than 3 feet down), and finally the simplified observation (7).
+
+
+## Log 8 will
+
+**changes:**
+1. Fixed a crash from merge f4e1968 (commit 14f8c6d). The merge removed `target_velocity` and `joint_vel_weight` from `__init__` and `joint_vels` from `get_reward()`, so building the env raised `NameError`. Restored all three, made the joint velocity penalty count in the total (it was computed but never subtracted), and put `target_velocity: [0.2, 0.0]` and `joint_vel_weight: 0.0001` back in the yaml.
+2. Ground-contact termination (Sean's Log 7) was lost in the PR #8 merge (8b7d499): `_illegal_contact()` was still in the file, but `ground_id` was gone and `step()` only checked height < 0.10. Fix: look up `ground_plane`, use `self.foot_ids`, and end the episode on `height < 0.10 or _illegal_contact()`. Commit f6348f4 had this message but only contained the notebooks and the .pyc, so the env change went in a separate commit.
+3. Unity workflow: `git pull` → `module load conda/latest` → `conda activate walker` → `mkdir -p logs` → `sbatch slurm/train.sbatch`.
+
+**observations:**
+- Git merged f4e1968 with no conflicts, but the env could not be built.
+- 100-step smoke test after the fix: no crash or NaN, target fixed at [0.2, 0.0] every episode. Zero action earns +8.76/step, random actions −0.63/step.
+- Reward balance per step: standing still earns +8.83 (alive +5.00, velocity +3.83), 88% of the +10 max. Moving 0.2 m/s the wrong way still earns +1.72 velocity reward. Random actions net −1.03 (action change −3.56, feet down −2.64, action size −0.88).
+- Termination test: 0/50 resets end on step 1, and zero action survives 1000 steps on 10/10 seeds. A flipped robot ends at step 23 (height), and the contact rule alone catches it at step 26 when the body hits the floor. Random actions end after 29 steps on average (5 to 64), and all 20 of 20 ended because a shin (tibia) touched the ground.
+
+**takeaways:**
+- A clean merge is not working code. Run a 100-step smoke test after every merge and before every Unity job.
+- Check `git show --stat` before pushing, so the files match the commit message.
+- The contact rule mostly catches shins, not the body (the body only reaches the floor below 0.10 m, where the height check already ends it). If training gets stuck on very short episodes, try only ending on body contact.
+- Standing still pays almost as much as walking, so the current run will probably learn to stand. Use it as the baseline, then lower `healthy_reward` (5 → ~1) and `velocity_sigma` (0.15 → ~0.02) for Log 5 item 5.

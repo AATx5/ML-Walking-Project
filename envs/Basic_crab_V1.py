@@ -120,6 +120,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 self.foot_ids.append(i)
         self.num_feet = len(self.foot_ids)
         self.body_id = self.model.geom("base_link_collision").id
+        # the floor's geom id, so _illegal_contact can tell which contacts are with the ground
+        self.ground_id = self.model.geom("ground_plane").id
 
         # +2 because the target velocity [vx, vy] is part of the observation 
         obs_size = self.data.qpos.size + self.data.qvel.size + 2 + self.num_feet + 3 
@@ -156,11 +158,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             observation = self._get_obs(contacts)
 
-            # Set terminated to if the robots height is less than 0.2
-            if (self.data.qpos[2] < 0.10):
-                terminated = True
-            else:
-                terminated = False
+            # end the episode if the body drops below 0.10 m OR any part other than a foot touches the ground
+            fell = self.data.qpos[2] < 0.10
+            terminated = bool(fell or self._illegal_contact())
 
             if terminated == True:
                   reward += -self.fall_cost
@@ -266,7 +266,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                   other = c.geom1
               else:
                   continue
-              if other not in self.foot_geom_ids:
+              if other not in self.foot_ids:
                   return True
           return False
         
