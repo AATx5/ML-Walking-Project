@@ -123,11 +123,11 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         # the floor's geom id, so _illegal_contact can tell which contacts are with the ground
         self.ground_id = self.model.geom("ground_plane").id
 
-        # +2 because the target velocity [vx, vy] is part of the observation 
-        obs_size = self.data.qpos.size + self.data.qvel.size + 2 + self.num_feet + 3 
+        # build one observation and measure it, so this size always matches _get_obs
+        obs_size = self._get_obs(self.get_foot_contacts()).size
 
         self.observation_space = Box(
-            low=-np.inf, high=np.inf, shape=(41,), dtype=np.float64
+            low=-np.inf, high=np.inf, shape=(obs_size,), dtype=np.float64
         )
 
     def step(self, action):
@@ -247,12 +247,28 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             yaw = np.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
             return roll, pitch, yaw
 
-    def _get_obs(self,contacts):
-            position = self.data.qpos[7:]
-            velocity = self.data.qvel[6:]
-            body_spin = self.data.qvel[3:6] 
+    def _get_obs(self, contacts):
+            # R turns a body-frame vector into a world-frame vector, and R.T turns world into body.
+            # It is built from the body quaternion qpos[3:7], which is always current
+            # (data.xmat lags one physics step behind after mj_step).
+            R = np.zeros(9)
+            mujoco.mju_quat2Mat(R, self.data.qpos[3:7])
+            R = R.reshape(3, 3)
 
-            return np.concatenate((position, velocity, body_spin, self.target_velocity, contacts))
+            position = self.data.qpos[7:]                      # 16 joint angles
+            velocity = self.data.qvel[6:]                      # 16 joint speeds
+            body_spin = self.data.qvel[3:6]                    # body angular velocity, already in the body frame
+            gravity = R.T @ np.array([0.0, 0.0, -1.0])         # which way is down, as the robot feels it (its tilt)
+            body_velocity = R.T @ self.data.qvel[0:3]          # body velocity in the robot's frame: [forward, left, up]
+
+            # the world-frame target turned into the robot's heading: [forward, left] in m/s.
+            # yaw = which way the robot's nose points on the floor (0 = facing +x)
+            yaw = np.arctan2(R[1, 0], R[0, 0])
+            c, s = np.cos(yaw), np.sin(yaw)
+            vx, vy = self.target_velocity
+            command = np.array([c * vx + s * vy, -s * vx + c * vy])
+
+            return np.concatenate((position, velocity, body_spin, gravity, body_velocity, command, contacts))
 
     def _foot_contacts(self):
           names = ["front_left", "front_right", "rear_left", "rear_right"]
