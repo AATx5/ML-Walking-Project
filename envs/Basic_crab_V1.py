@@ -71,7 +71,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             max_z_threshold=max_z_threshold,
             ctrl_cost_weight=ctrl_cost_weight,
             fall_cost=fall_cost,
-            action_scale_frac=action_scale,
+            action_scale=action_scale,
             action_smoothing=action_smoothing,
             action_rate_weight=action_rate_weight,
             **kwargs,
@@ -92,6 +92,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.render_mode = render_mode 
         self.ctrl_cost_weight = ctrl_cost_weight
         self.fall_cost = fall_cost
+        self.action_scale_frac = action_scale
+        self.action_smoothing = action_smoothing
+        self.action_rate_weight = action_rate_weight
         MujocoEnv.__init__(
             self,
             xml_file,
@@ -181,7 +184,6 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             action_penalty = self.ctrl_cost_weight * np.sum(np.square(action))
 
             action_rate_penalty = self.action_rate_weight * np.sum(np.square(action - self.prev_action))
-            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - action_rate_penalty
 
             # roll_penalty = penalty for rolling over
             roll, pitch, yaw = self.Quaternion2angle(
@@ -203,7 +205,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 height_penalty = 0
 
             # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
-            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
+            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - action_rate_penalty
 
             return reward
     
