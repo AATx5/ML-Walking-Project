@@ -1,11 +1,12 @@
 import os
 
 import numpy as np
+import mujoco
 
 from gymnasium import utils
 from gymnasium.envs.mujoco import MujocoEnv
 from gymnasium.spaces import Box
-from sympy import Quaternion
+
 
 # the project folder (one level above envs/), used to find the xml no matter where the notebook runs from
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -95,6 +96,12 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         )
 
         self.prev_action = np.zeros(self.model.nu)
+        self.ground_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "ground_plane")
+        # every geom whose name ends in "_foot" is allowed to touch the ground
+        self.foot_geom_ids = {
+            i for i in range(self.model.ngeom)
+            if (mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_GEOM, i) or "").endswith("_foot")
+        }
         # +2 because the target velocity [vx, vy] is part of the observation 
         obs_size = self.data.qpos.size + self.data.qvel.size + 2
 
@@ -123,10 +130,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             observation = self._get_obs()
 
             # Set terminated to if the robots height is less than 0.2
-            if (self.data.qpos[2] < 0.22):
-                terminated = True
-            else:
-                terminated = False
+            terminated = self._illegal_contact()
 
             if terminated == True:
                   reward += -self.fall_cost
@@ -207,6 +211,18 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
     def _foot_contacts(self):
           names = ["front_left", "front_right", "rear_left", "rear_right"]
           return np.array([self.data.sensor(f"{n}_foot_touch").data[0] > 1e-3 for n in names])
+
+    def _illegal_contact(self):
+          for c in self.data.contact[:self.data.ncon]:
+              if c.geom1 == self.ground_id:
+                  other = c.geom2
+              elif c.geom2 == self.ground_id:
+                  other = c.geom1
+              else:
+                  continue
+              if other not in self.foot_geom_ids:
+                  return True
+          return False
         
     def reset_model(self):
 
