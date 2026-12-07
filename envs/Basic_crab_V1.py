@@ -1,11 +1,13 @@
 import os
 
 import numpy as np
+import mujoco
 
 from gymnasium import utils
 from gymnasium.envs.mujoco import MujocoEnv
 from gymnasium.spaces import Box
 from sympy import Quaternion
+
 
 # the project folder (one level above envs/), used to find the xml no matter where the notebook runs from
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -128,11 +130,6 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             contacts = self.get_foot_contacts()
 
-            #observe the enviroment of this time step
-            observation = self._get_obs()
-
-            # you can call and find the velocity of any joint in the model using self.data.joint("joint_name").qvel[0]
-            # for exapmle: x_velocity = self.data.joint("front_left_hip_joint").qvel[0]
             x_velocity = self.data.joint("root").qvel[0]
             y_velocity = self.data.joint("root").qvel[1]
             z_position = self.data.joint("root").qpos[2]
@@ -144,6 +141,11 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 action=action,
                 contacts=contacts
             )
+
+            # remember this action only AFTER the reward used the previous one
+            self.prev_action = np.array(action)
+
+            observation = self._get_obs()
 
             # Set terminated to if the robots height is less than 0.2
             if (self.data.qpos[2] < 0.10):
@@ -237,19 +239,35 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             velocity = self.data.qvel.flatten()
 
             return np.concatenate((position, velocity, self.target_velocity))
+
+    def _foot_contacts(self):
+          names = ["front_left", "front_right", "rear_left", "rear_right"]
+          return np.array([self.data.sensor(f"{n}_foot_touch").data[0] > 1e-3 for n in names])
+
+    def _illegal_contact(self):
+          for c in self.data.contact[:self.data.ncon]:
+              if c.geom1 == self.ground_id:
+                  other = c.geom2
+              elif c.geom2 == self.ground_id:
+                  other = c.geom1
+              else:
+                  continue
+              if other not in self.foot_geom_ids:
+                  return True
+          return False
         
     def reset_model(self):
-            noise_low = -self._reset_noise_scale
-            noise_high = self._reset_noise_scale
 
-            qpos = self.init_qpos + self.np_random.uniform(
-            low=noise_low, high=noise_high, size=self.model.nq
-            )
+            n = self._reset_noise_scale
 
-            qvel = (
-            self.init_qvel
-            + self._reset_noise_scale * self.np_random.standard_normal(self.model.nv)
-            )
+            # body (first 7 numbers: x, y, z, orientation) stays exactly at its start pose
+            qpos = self.init_qpos.copy()
+            # only the 12 joint angles get random noise
+            qpos[7:] += self.np_random.uniform(low=-n, high=n, size=self.model.nq - 7)
+
+            # body velocity starts at zero; only joint velocities get noise
+            qvel = self.init_qvel.copy()
+            qvel[6:] += n * self.np_random.standard_normal(self.model.nv - 6)
             
             self.set_state(qpos, qvel)
 
@@ -258,6 +276,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             speed = self.np_random.uniform(self.min_target_speed, self.max_target_speed)
             self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
+            self.prev_action = np.zeros(self.model.nu)
             observation = self._get_obs()
 
             return observation
