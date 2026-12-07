@@ -16,6 +16,9 @@ def main():
     # to continue an earlier run give its model path without .zip, like: --resume outputs/old_run/final
     # (it needs the vecnormalize.pkl that sits in the same folder). Use a NEW --run-name so the old run is not overwritten
     p.add_argument("--resume", default=None)
+    # starting exploration noise of a NEW model: std = exp(log_std_init). SB3's default 0.0 (std 1.0) made the
+    # legs flail so hard that training episodes ended after ~0.5 s. -1.0 gives std 0.37. Ignored with --resume.
+    p.add_argument("--log-std-init", type=float, default=-1.0)
     a = p.parse_args()
 
     run_dir = os.path.join("outputs", a.run_name)
@@ -61,6 +64,7 @@ def main():
     else:
         env = VecNormalize(env, norm_obs=True, norm_reward=True)
         model = PPO("MlpPolicy", env, device="cpu", verbose=1,
+                    policy_kwargs=dict(log_std_init=a.log_std_init),
                     tensorboard_log=os.path.join(run_dir, "tb"))
     # reset_num_timesteps=False keeps the step counter going when resuming
     model.learn(a.steps, reset_num_timesteps=not a.resume,

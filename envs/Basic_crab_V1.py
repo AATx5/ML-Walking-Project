@@ -43,7 +43,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         ctrl_cost_weight: float = 0.1,
         fall_cost: float = 200.0,
         contacts_weight: float = 1.0,
+        min_feet_down: int = 3,                # contacts penalty when fewer feet than this touch the ground (2 allows a trot)
         action_rate_weight: float = 0.1,
+        feet_air_time_weight: float = 0.0,     # reward per foot landing for (air time - target_air_time); 0 = off
+        target_air_time: float = 0.2,          # seconds; swings shorter than this are penalized, longer rewarded
         num_feet: int = 4,
 
         **kwargs,
@@ -76,7 +79,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             ctrl_cost_weight=ctrl_cost_weight,
             fall_cost=fall_cost,
             contacts_weight=contacts_weight,
+            min_feet_down=min_feet_down,
             action_rate_weight=action_rate_weight,
+            feet_air_time_weight=feet_air_time_weight,
+            target_air_time=target_air_time,
             num_feet=num_feet,
             **kwargs,
         )
@@ -100,9 +106,11 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.ctrl_cost_weight = ctrl_cost_weight
         self.fall_cost = fall_cost
         self.contacts_weight = contacts_weight
+        self.min_feet_down = min_feet_down
         self.action_rate_weight = action_rate_weight
+        self.feet_air_time_weight = feet_air_time_weight
+        self.target_air_time = target_air_time
         self.num_feet = num_feet
-        self.prev_action = 0
         MujocoEnv.__init__(
             self,
             xml_file,
@@ -122,6 +130,12 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.body_id = self.model.geom("base_link_collision").id
         # the floor's geom id, so _illegal_contact can tell which contacts are with the ground
         self.ground_id = self.model.geom("ground_plane").id
+
+        # the last action (it is part of the observation, so the policy knows what the smoothing penalty compares to)
+        self.prev_action = np.zeros(self.model.nu)
+        # seconds each foot has been in the air, and which feet touched the ground last step
+        self.feet_air_time = np.zeros(self.num_feet)
+        self.last_contacts = np.zeros(self.num_feet, dtype=bool)
 
         # build one observation and measure it, so this size always matches _get_obs
         obs_size = self._get_obs(self.get_foot_contacts()).size
@@ -213,10 +227,14 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             )
 
             roll_penalty = abs(roll) * self.roll_penalty_weight
-            if np.sum(contacts) < 3:
-                  contacts_penalty = self.contacts_weight * (3 - np.sum(contacts))
+            # contacts_penalty = penalty for each foot short of min_feet_down (2 allows a trot: diagonal pairs swap)
+            if np.sum(contacts) < self.min_feet_down:
+                  contacts_penalty = self.contacts_weight * (self.min_feet_down - np.sum(contacts))
             else:
                   contacts_penalty = 0
+
+            # air_time_reward = reward real steps, penalize foot taps (see _feet_air_time_reward)
+            air_time_reward = self._feet_air_time_reward(contacts)
 
             #Height penalty bunishes based of of how high or low the robot is, the penality is greater the further away from the threshold the robot is
             if z_position < self.min_z_threshold:
@@ -228,12 +246,28 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 height_penalty = 0
 
             # total reward = velocity_reward + survival_time_reward - every penalty
-            reward = (velocity_reward + survival_time_reward - height_penalty
+            reward = (velocity_reward + survival_time_reward + air_time_reward - height_penalty
                       - roll_penalty - action_penalty - action_rate_penalty
                       - contacts_penalty - joint_vel_penalty)
-            # im saveing this action for the movement smoothment
-            self.prev_action = action
 
+            return reward
+
+    def _feet_air_time_reward(self, contacts):
+            # Each time a foot lands, it earns (seconds it was in the air - target_air_time) * weight.
+            # A 0.02 s tap scores about -0.18 * weight, a 0.3 s step +0.1 * weight. Standing still scores 0.
+            # The air time is capped at 2 * target_air_time so holding a foot up forever cannot farm reward.
+            contact = np.asarray(contacts) > 0
+            # MuJoCo contacts flicker for a step, so count a foot as down if it was down this step OR last step
+            contact_filt = contact | self.last_contacts
+            self.last_contacts = contact
+            first_contact = (self.feet_air_time > 0) & contact_filt
+            self.feet_air_time += self.dt
+            air = np.minimum(self.feet_air_time, 2 * self.target_air_time)
+            reward = self.feet_air_time_weight * np.sum((air - self.target_air_time) * first_contact)
+            self.feet_air_time *= ~contact_filt   # back to 0 for every foot on the ground
+            # stepping only makes sense when the robot is told to move
+            if np.linalg.norm(self.target_velocity) < 0.1:
+                  reward = 0.0
             return reward
     
     def Quaternion2angle(self, w, x, y, z):
@@ -268,7 +302,11 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             vx, vy = self.target_velocity
             command = np.array([c * vx + s * vy, -s * vx + c * vy])
 
-            return np.concatenate((position, velocity, body_spin, gravity, body_velocity, command, contacts))
+            # the action the policy just took: without it the policy cannot know what the
+            # smoothing penalty (action - prev_action) will compare its next action to
+            last_action = self.prev_action
+
+            return np.concatenate((position, velocity, body_spin, gravity, body_velocity, command, contacts, last_action))
 
     def _foot_contacts(self):
           names = ["front_left", "front_right", "rear_left", "rear_right"]
@@ -311,6 +349,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
             self.prev_action = np.zeros(self.model.nu)
+            self.feet_air_time = np.zeros(self.num_feet)
+            self.last_contacts = np.zeros(self.num_feet, dtype=bool)
             observation = self._get_obs(contacts=self.get_foot_contacts())
 
             return observation
