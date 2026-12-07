@@ -29,12 +29,34 @@ def main():
 
     env = make_vec_env(make_env, n_envs=a.n_envs, vec_env_cls=SubprocVecEnv)
     if a.resume:
+        # work out which model file and which stats file to load. All of these work:
+        #   --resume outputs/my_run                         (the run folder, uses final.zip)
+        #   --resume my_run                                 (same thing, outputs/ is added for you)
+        #   --resume outputs/my_run/final                   (.zip can be typed or left off)
+        #   --resume outputs/my_run/rl_model_1999968_steps  (a checkpoint)
+        path = a.resume
+        if path.endswith(".zip"):
+            path = path[:-4]
+        if not os.path.exists(path + ".zip") and not os.path.isdir(path):
+            path = os.path.join("outputs", path)       # the outputs/ part can be left off
+        if os.path.isdir(path):
+            path = os.path.join(path, "final")
+        folder = os.path.dirname(path)
+        name = os.path.basename(path)
+        if name == "final":
+            stats_file = os.path.join(folder, "vecnormalize.pkl")
+        else:
+            # a checkpoint like rl_model_1999968_steps has its stats in rl_model_vecnormalize_1999968_steps.pkl
+            stats_file = os.path.join(folder, name.replace("rl_model_", "rl_model_vecnormalize_") + ".pkl")
+        for f in (path + ".zip", stats_file):
+            if not os.path.exists(f):
+                raise SystemExit("resume failed: you gave '" + a.resume + "' but " + f + " does not exist")
+
         # load the saved normalization stats and the saved model, then keep training them
-        stats_file = os.path.join(os.path.dirname(a.resume), "vecnormalize.pkl")
         env = VecNormalize.load(stats_file, env)
         env.training = True
         env.norm_reward = True
-        model = PPO.load(a.resume + ".zip", env=env, device="cpu",
+        model = PPO.load(path + ".zip", env=env, device="cpu",
                          tensorboard_log=os.path.join(run_dir, "tb"))
     else:
         env = VecNormalize(env, norm_obs=True, norm_reward=True)

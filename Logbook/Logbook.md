@@ -56,6 +56,13 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 
 **Takeaways:** drop the value of the contacts penalty and raise survival time bonus
 
+## Log 8 andrew
+**setup** added feet contact and body twist to the oberservation space, and tweaked the foot contact weight to 1.5
+
+**observation** after 2,000,000 steps he just rotates, more time for sure. he is still stutter stepping though. he is very stable and makes it to the end most times.
+
+**Takeaways:** maybe add more motion smoothing weight. add a step lenght reward so it takes more deliberate steps
+
 
 ## Log 7 sean
 

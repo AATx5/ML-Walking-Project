@@ -18,5 +18,5 @@ min_z_threshold: 0.22
 max_z_threshold: 0.22
 ctrl_cost_weight: 0.05
 fall_cost: 400.0
-contacts_weight: 1.0
+contacts_weight: 1.5
 action_rate_weight: 0.1
