@@ -40,6 +40,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         max_z_threshold: float = 0.26,
         ctrl_cost_weight: float = 0.1,
         fall_cost: float = 200.0,
+        action_scale: float = 0.3,        # fraction of each joint's range the policy can move
+        action_smoothing: float = 0.5,    # 0 = no smoothing, closer to 1 = smoother
+        action_rate_weight: float = 0.05,
 
         **kwargs,
         ):
@@ -68,6 +71,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             max_z_threshold=max_z_threshold,
             ctrl_cost_weight=ctrl_cost_weight,
             fall_cost=fall_cost,
+            action_scale_frac=action_scale,
+            action_smoothing=action_smoothing,
+            action_rate_weight=action_rate_weight,
             **kwargs,
         )
 
@@ -97,6 +103,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         )
 
         self.prev_action = np.zeros(self.model.nu)
+        self.action_space = Box(-1.0, 1.0, shape=(self.model.nu,), dtype=np.float32)
+        self.action_scale = self.action_scale_frac * self.model.actuator_ctrlrange[:, 1]
+        self.filtered_action = np.zeros(self.model.nu)
         self.ground_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "ground_plane")
         # every geom whose name ends in "_foot" is allowed to touch the ground
         self.foot_geom_ids = {
@@ -112,7 +121,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
     def step(self, action):
             #simulate the environment for a number of frames defined by frame_skip
-            self.do_simulation(action, self.frame_skip)
+            action = np.clip(action, -1.0, 1.0)
+            self.filtered_action = (self.action_smoothing * self.filtered_action
+                                    + (1.0 - self.action_smoothing) * action)
+            self.do_simulation(self.action_scale * self.filtered_action, self.frame_skip)
 
             x_velocity = self.data.joint("root").qvel[0]
             y_velocity = self.data.joint("root").qvel[1]
@@ -167,6 +179,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             # action_penalty = penalty for using too much control
             action_penalty = self.ctrl_cost_weight * np.sum(np.square(action))
+
+            action_rate_penalty = self.action_rate_weight * np.sum(np.square(action - self.prev_action))
+            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - action_rate_penalty
 
             # roll_penalty = penalty for rolling over
             roll, pitch, yaw = self.Quaternion2angle(
@@ -246,6 +261,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
             self.prev_action = np.zeros(self.model.nu)
+            self.filtered_action = np.zeros(self.model.nu)
             observation = self._get_obs()
 
             return observation
