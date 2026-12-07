@@ -6,6 +6,7 @@ import mujoco
 from gymnasium import utils
 from gymnasium.envs.mujoco import MujocoEnv
 from gymnasium.spaces import Box
+from sympy import Quaternion
 
 
 # the project folder (one level above envs/), used to find the xml no matter where the notebook runs from
