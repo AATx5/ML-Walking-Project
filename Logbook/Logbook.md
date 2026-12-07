@@ -6,6 +6,8 @@ Overall project goals:
 Experiments to try:
 1. Compare PPO vs TD3
 2. Try subProcEnv
+3. cuda vs cpu
+
 
 ## Log 1 andrew
 The first experiment that I tried, the legs were really stif,f and it really just stayed as it spawned in andidn'tnt move
@@ -46,6 +48,14 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 **action smoothing code explanation/thought process:** 
 1. Limit total movement per action with limited_action = action * (max_movement_value) it is normally a [-1,1] limit and this makes it [-limit,limit]
 2. An action smoothing penalty can be implemented a few ways, but one way that I like is self.action_rate_weight * np.sum(np.square(action - self.prev_action)) this one is good because it is based off all of the movements because it sums, it makes the values absolute, and it exponentially punishes large differences because of the square, encouraging it to make each movement incrementally in small steps.
+
+## Log 7 andrew
+**setup** first run of the movement smoother program, with the penaltys for collision under movement_smoother_V1 
+
+**observation** it cratered the reward and the epsoid runtime, the punishment for not haveing 3 feet down was too much and it relized it woould get rewarded more if it termianated
+
+**Takeaways:** drop the value of the contacts penalty and raise survival time bonus
+
 
 ## Log 7 sean
 
