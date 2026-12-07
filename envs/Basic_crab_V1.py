@@ -29,6 +29,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         velocity_sigma: float = 0.25,          # how forgiving the match is (bigger = more forgiving)
         min_target_speed: float = 0.2,         # m/s, slowest random target
         max_target_speed: float = 0.8,         # m/s, fastest random target
+        target_velocity: list[float] | None = None,   # [vx, vy] m/s every episode; None = random each episode
+        joint_vel_weight: float = 1e-4,        # penalty per (rad/s)^2 of joint speed, summed over all joints
         healthy_reward: float = 1.0,
         height_penalty_weight: float = 1.5,
         roll_penalty_weight: float = 2,
@@ -57,6 +59,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             velocity_sigma=velocity_sigma,
             min_target_speed=min_target_speed,
             max_target_speed=max_target_speed,
+            target_velocity=target_velocity,
+            joint_vel_weight=joint_vel_weight,
             healthy_reward=healthy_reward,
             height_penalty_weight=height_penalty_weight,
             roll_penalty_weight=roll_penalty_weight,
@@ -74,7 +78,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.velocity_sigma = velocity_sigma
         self.min_target_speed = min_target_speed
         self.max_target_speed = max_target_speed
-        self.target_velocity = np.zeros(2)   # [vx, vy] in m/s, set for real every episode in reset_model
+        # the yaml's [vx, vy] (never changes), or None to pick a random target every episode
+        self.fixed_target_velocity = None if target_velocity is None else np.asarray(target_velocity, dtype=np.float64)
+        self.target_velocity = np.zeros(2)   # this episode's [vx, vy] in m/s, set for real every episode in reset_model
+        self.joint_vel_weight = joint_vel_weight
         self.healthy_reward = healthy_reward
         self.height_penalty_weight = height_penalty_weight
         self.roll_penalty_weight = roll_penalty_weight
@@ -113,11 +120,13 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             x_velocity = self.data.joint("root").qvel[0]
             y_velocity = self.data.joint("root").qvel[1]
             z_position = self.data.joint("root").qpos[2]
+            joint_vels = self.data.qvel[6:]   # every leg joint's velocity (the first 6 slots are the body's)
 
             reward = self.get_reward(
                 x_velocity,
                 y_velocity,
                 z_position,
+                joint_vels,
                 action=action,
             )
 
@@ -146,7 +155,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             return observation, reward, terminated, False, info
 
-    def get_reward(self, x_velocity: float, y_velocity: float, z_position: float, action):
+    def get_reward(self, x_velocity: float, y_velocity: float, z_position: float, joint_vels: np.ndarray, action):
 
             # velocity_reward = how well the real x-y velocity matches the target x-y velocity.
             # velocity_error is the length of the difference vector: 0 = perfect match,
@@ -155,6 +164,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             actual_velocity = np.array([x_velocity, y_velocity])
             velocity_error = np.linalg.norm(self.target_velocity - actual_velocity)
             velocity_reward = self.velocity_reward_weight * np.exp(-velocity_error**2 / self.velocity_sigma)
+
+            # joint_vel_penalty = penalty for moving the joints fast (target speed 0 for every joint).
+            # Discourages jittery, wasteful motion without dictating how the legs should move.
+            joint_vel_penalty = self.joint_vel_weight * np.sum(np.square(joint_vels))
 
             # survival_time_reward = reward for staying alive
             survival_time_reward = self.healthy_reward
@@ -181,8 +194,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             else:
                 height_penalty = 0
 
-            # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
-            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
+            # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - joint_vel_penalty
+            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - joint_vel_penalty
 
             return reward
     
@@ -218,10 +231,14 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             
             self.set_state(qpos, qvel)
 
-            # new random target velocity on the x-y plane: a random direction and a random speed
-            angle = self.np_random.uniform(0.0, 2.0 * np.pi)
-            speed = self.np_random.uniform(self.min_target_speed, self.max_target_speed)
-            self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
+            if self.fixed_target_velocity is not None:
+                # fixed target from the yaml: the same [vx, vy] every episode
+                self.target_velocity = self.fixed_target_velocity.copy()
+            else:
+                # new random target velocity on the x-y plane: a random direction and a random speed
+                angle = self.np_random.uniform(0.0, 2.0 * np.pi)
+                speed = self.np_random.uniform(self.min_target_speed, self.max_target_speed)
+                self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
             observation = self._get_obs()
 
