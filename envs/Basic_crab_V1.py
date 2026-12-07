@@ -115,10 +115,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.body_id = self.model.geom("base_link_collision").id
 
         # +2 because the target velocity [vx, vy] is part of the observation 
-        obs_size = self.data.qpos.size + self.data.qvel.size + 2
+        obs_size = self.data.qpos.size + self.data.qvel.size + 2 + self.num_feet + 3 
 
         self.observation_space = Box(
-            low=-np.inf, high=np.inf, shape=(obs_size,), dtype=np.float64
+            low=-np.inf, high=np.inf, shape=(41,), dtype=np.float64
         )
 
     def step(self, action):
@@ -145,7 +145,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # remember this action only AFTER the reward used the previous one
             self.prev_action = np.array(action)
 
-            observation = self._get_obs()
+            observation = self._get_obs(contacts)
 
             # Set terminated to if the robots height is less than 0.2
             if (self.data.qpos[2] < 0.10):
@@ -234,11 +234,12 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             yaw = np.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
             return roll, pitch, yaw
 
-    def _get_obs(self):
-            position = self.data.qpos.flatten()
-            velocity = self.data.qvel.flatten()
+    def _get_obs(self,contacts):
+            position = self.data.qpos[7:]
+            velocity = self.data.qvel[6:]
+            body_spin = self.data.qvel[3:6] 
 
-            return np.concatenate((position, velocity, self.target_velocity))
+            return np.concatenate((position, velocity, body_spin, self.target_velocity, contacts))
 
     def _foot_contacts(self):
           names = ["front_left", "front_right", "rear_left", "rear_right"]
@@ -277,7 +278,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
             self.prev_action = np.zeros(self.model.nu)
-            observation = self._get_obs()
+            observation = self._get_obs(contacts=self.get_foot_contacts())
 
             return observation
 
