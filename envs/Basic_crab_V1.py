@@ -1,11 +1,13 @@
 import os
 
 import numpy as np
+import mujoco
 
 from gymnasium import utils
 from gymnasium.envs.mujoco import MujocoEnv
 from gymnasium.spaces import Box
 from sympy import Quaternion
+
 
 # the project folder (one level above envs/), used to find the xml no matter where the notebook runs from
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,21 +27,22 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         frame_skip: int = 5,
         default_camera_config: dict[str, float | int] = DEFAULT_CAMERA_CONFIG,
         render_mode=None,
-        velocity_reward_weight: float = 2.0,   # max reward for matching the target velocity
-        velocity_sigma: float = 0.25,          # how forgiving the match is (bigger = more forgiving)
-        min_target_speed: float = 0.2,         # m/s, slowest random target
-        max_target_speed: float = 0.8,         # m/s, fastest random target
-        target_velocity: list[float] | None = None,   # [vx, vy] m/s every episode; None = random each episode
-        joint_vel_weight: float = 1e-4,        # penalty per (rad/s)^2 of joint speed, summed over all joints
-        healthy_reward: float = 1.0,
+        velocity_reward_weight: float = 4.0,   # max reward for matching the target velocity
+        velocity_sigma: float = 0.15,          # how forgiving the match is (bigger = more forgiving)
+        min_target_speed: float = 0.6,         # m/s, slowest random target
+        max_target_speed: float = 1.2,         # m/s, fastest random target
+        healthy_reward: float = 5.0,
         height_penalty_weight: float = 1.5,
         roll_penalty_weight: float = 2,
         main_body: int | str = 1,
         reset_noise_scale: float = 0.1,
-        min_z_threshold: float = 0.22,
-        max_z_threshold: float = 0.22,
+        min_z_threshold: float = 0.26,
+        max_z_threshold: float = 0.26,
         ctrl_cost_weight: float = 0.1,
-        fall_cost: float = 20.0,
+        fall_cost: float = 200.0,
+        contacts_weight: float = 1.0,
+        action_rate_weight: float = 0.1,
+        num_feet: int = 4,
 
         **kwargs,
         ):
@@ -70,6 +73,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             max_z_threshold=max_z_threshold,
             ctrl_cost_weight=ctrl_cost_weight,
             fall_cost=fall_cost,
+            contacts_weight=contacts_weight,
+            action_rate_weight=action_rate_weight,
+            num_feet=num_feet,
             **kwargs,
         )
 
@@ -91,6 +97,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.render_mode = render_mode 
         self.ctrl_cost_weight = ctrl_cost_weight
         self.fall_cost = fall_cost
+        self.contacts_weight = contacts_weight
+        self.action_rate_weight = action_rate_weight
+        self.num_feet = num_feet
+        self.prev_action = 0
         MujocoEnv.__init__(
             self,
             xml_file,
@@ -101,6 +111,14 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             **kwargs,
         )
 
+        # the ids of the foot geoms (every geom whose name ends in "_foot") and of the main body geom
+        self.foot_ids = []
+        for i in range(self.model.ngeom):
+            if self.model.geom(i).name.endswith("_foot"):
+                self.foot_ids.append(i)
+        self.num_feet = len(self.foot_ids)
+        self.body_id = self.model.geom("base_link_collision").id
+
         # +2 because the target velocity [vx, vy] is part of the observation 
         obs_size = self.data.qpos.size + self.data.qvel.size + 2
 
@@ -109,14 +127,14 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         )
 
     def step(self, action):
+            #limits the action scale to 60% of the max torque, so the robot doesn't just slam its legs around
+            target = 0.6 * action
+            
             #simulate the environment for a number of frames defined by frame_skip
-            self.do_simulation(action, self.frame_skip)
+            self.do_simulation(target, self.frame_skip)
 
-            #observe the enviroment of this time step
-            observation = self._get_obs()
+            contacts = self.get_foot_contacts()
 
-            # you can call and find the velocity of any joint in the model using self.data.joint("joint_name").qvel[0]
-            # for exapmle: x_velocity = self.data.joint("front_left_hip_joint").qvel[0]
             x_velocity = self.data.joint("root").qvel[0]
             y_velocity = self.data.joint("root").qvel[1]
             z_position = self.data.joint("root").qpos[2]
@@ -128,10 +146,16 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 z_position,
                 joint_vels,
                 action=action,
+                contacts=contacts
             )
 
-            # Set terminated to if the robots height is less than 0.1
-            if (self.data.qpos[2] < 0.07):
+            # remember this action only AFTER the reward used the previous one
+            self.prev_action = np.array(action)
+
+            observation = self._get_obs()
+
+            # Set terminated to if the robots height is less than 0.2
+            if (self.data.qpos[2] < 0.10):
                 terminated = True
             else:
                 terminated = False
@@ -155,7 +179,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             return observation, reward, terminated, False, info
 
-    def get_reward(self, x_velocity: float, y_velocity: float, z_position: float, joint_vels: np.ndarray, action):
+    def get_reward(self, x_velocity: float, y_velocity: float, z_position: float, action, contacts):
 
             # velocity_reward = how well the real x-y velocity matches the target x-y velocity.
             # velocity_error is the length of the difference vector: 0 = perfect match,
@@ -175,6 +199,9 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # action_penalty = penalty for using too much control
             action_penalty = self.ctrl_cost_weight * np.sum(np.square(action))
 
+            # action_rate_penalty = penalty for changing the action quickly
+            action_rate_penalty = self.action_rate_weight * np.sum(np.square(action - self.prev_action))
+
             # roll_penalty = penalty for rolling over
             roll, pitch, yaw = self.Quaternion2angle(
                 self.data.qpos[3],
@@ -184,6 +211,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             )
 
             roll_penalty = abs(roll) * self.roll_penalty_weight
+            if np.sum(contacts) < 3:
+                  contacts_penalty = self.contacts_weight * (3 - np.sum(contacts))
+            else:
+                  contacts_penalty = 0
 
             #Height penalty bunishes based of of how high or low the robot is, the penality is greater the further away from the threshold the robot is
             if z_position < self.min_z_threshold:
@@ -194,8 +225,12 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             else:
                 height_penalty = 0
 
-            # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - joint_vel_penalty
-            reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty - joint_vel_penalty
+            # total reward = velocity_reward + survival_time_reward - height_penalty - roll_penalty - action_penalty
+            reward = (velocity_reward + survival_time_reward - height_penalty 
+                      - roll_penalty - action_penalty - action_rate_penalty
+                      - contacts_penalty)
+            # im saveing this action for the movement smoothment
+            self.prev_action = action
 
             return reward
     
@@ -215,19 +250,35 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             velocity = self.data.qvel.flatten()
 
             return np.concatenate((position, velocity, self.target_velocity))
+
+    def _foot_contacts(self):
+          names = ["front_left", "front_right", "rear_left", "rear_right"]
+          return np.array([self.data.sensor(f"{n}_foot_touch").data[0] > 1e-3 for n in names])
+
+    def _illegal_contact(self):
+          for c in self.data.contact[:self.data.ncon]:
+              if c.geom1 == self.ground_id:
+                  other = c.geom2
+              elif c.geom2 == self.ground_id:
+                  other = c.geom1
+              else:
+                  continue
+              if other not in self.foot_geom_ids:
+                  return True
+          return False
         
     def reset_model(self):
-            noise_low = -self._reset_noise_scale
-            noise_high = self._reset_noise_scale
 
-            qpos = self.init_qpos + self.np_random.uniform(
-            low=noise_low, high=noise_high, size=self.model.nq
-            )
+            n = self._reset_noise_scale
 
-            qvel = (
-            self.init_qvel
-            + self._reset_noise_scale * self.np_random.standard_normal(self.model.nv)
-            )
+            # body (first 7 numbers: x, y, z, orientation) stays exactly at its start pose
+            qpos = self.init_qpos.copy()
+            # only the 12 joint angles get random noise
+            qpos[7:] += self.np_random.uniform(low=-n, high=n, size=self.model.nq - 7)
+
+            # body velocity starts at zero; only joint velocities get noise
+            qvel = self.init_qvel.copy()
+            qvel[6:] += n * self.np_random.standard_normal(self.model.nv - 6)
             
             self.set_state(qpos, qvel)
 
@@ -240,6 +291,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 speed = self.np_random.uniform(self.min_target_speed, self.max_target_speed)
                 self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
+            self.prev_action = np.zeros(self.model.nu)
             observation = self._get_obs()
 
             return observation
@@ -252,3 +304,13 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             "target_x_velocity": self.target_velocity[0],
             "target_y_velocity": self.target_velocity[1],
         }
+    
+    def get_foot_contacts(self):
+            # 1 for every foot that touches the ground right now, 0 for every foot in the air
+            contacts = np.zeros(self.num_feet)
+            for i in range(self.data.ncon):
+                contact = self.data.contact[i]
+                for j in range(self.num_feet):
+                    if contact.geom1 == self.foot_ids[j] or contact.geom2 == self.foot_ids[j]:
+                        contacts[j] = 1.0
+            return contacts
