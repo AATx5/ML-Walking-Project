@@ -191,9 +191,15 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             velocity_error = np.linalg.norm(self.target_velocity - actual_velocity)
             velocity_reward = self.velocity_reward_weight * np.exp(-velocity_error**2 / self.velocity_sigma)
 
-            # joint_vel_penalty = penalty for moving the joints fast (target speed 0 for every joint).
-            # Discourages jittery, wasteful motion without dictating how the legs should move.
-            joint_vel_penalty = self.joint_vel_weight * np.sum(np.square(joint_vels))
+            # joint_vel_penalty = penalty for moving the joints too fast 
+            # Discourages jittery, wasteful motion without dictating how the legs should move
+            # the joint velocity is the change in joint position divided by the time step (dt = 0.01)
+            # self.dt comes from the mujocoEnv, which is set in the xml.
+            joint_vel = self.data.qvel[6:]
+            joint_acc = (joint_vel - self.prev_joint_vel) / self.dt
+            joint_acc_penalty = self.joint_acc_weight * np.sum(np.square(joint_acc))
+            self.prev_joint_vel = joint_vel.copy()
+
 
             # survival_time_reward = reward for staying alive
             survival_time_reward = self.healthy_reward
