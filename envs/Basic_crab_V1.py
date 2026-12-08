@@ -273,23 +273,25 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             return reward
 
     def _feet_air_time_reward(self, contacts):
-            # Each time a foot lands, it earns (seconds it was in the air - target_air_time) * weight.
-            # A 0.02 s tap scores about -0.18 * weight, a 0.3 s step +0.1 * weight. Standing still scores 0.
-            # The air time is capped at 2 * target_air_time so holding a foot up forever cannot farm reward.
-            contact = np.asarray(contacts) > 0
-            # MuJoCo contacts flicker for a step, so count a foot as down if it was down this step OR last step
-            contact_filt = contact | self.last_contacts
-            self.last_contacts = contact
-            first_contact = (self.feet_air_time > 0) & contact_filt
-            self.feet_air_time += self.dt
-            air = np.minimum(self.feet_air_time, 2 * self.target_air_time)
-            reward = self.feet_air_time_weight * np.sum((air - self.target_air_time) * first_contact)
-            self.feet_air_time *= ~contact_filt   # back to 0 for every foot on the ground
-            # stepping only makes sense when the robot is told to move
-            if np.linalg.norm(self.target_velocity) < 0.1:
-                  reward = 0.0
-            return reward
-    
+            air_time_reward = 0.0
+            stuck_air_penalty = 0.0
+            for i in range(self.num_feet):
+                if contacts[i] == 1:
+                    if self.last_contacts[i] == 0:
+                        # this foot just touched down, so its step is over.
+                        # A step shorter than air_time_target is punished, a longer one is rewarded (up to 2x the target)
+                        step_time = min(self.air_time[i], 2 * self.air_time_target)
+                        air_time_reward += self.air_time_weight * (step_time - self.air_time_target)
+                    self.air_time[i] = 0.0
+                else:
+                    self.air_time[i] += self.dt
+                    # a foot that stays in the air too long is punished more and more
+                    if self.air_time[i] > self.max_air_time:
+                        stuck_air_penalty += self.stuck_air_weight * (self.air_time[i] - self.max_air_time)
+            self.last_contacts = contacts.copy()
+            
+            return air_time_reward - stuck_air_penalty
+
     def Quaternion2angle(self, w, x, y, z):
             w, x, y, z = self.data.qpos[3:7]
 
