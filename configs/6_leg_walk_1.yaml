@@ -1,0 +1,31 @@
+xml_file: models/spider.xml   # relative to the project root
+frame_skip: 5
+default_camera_config:
+  trackbodyid: 1
+  distance: 4.0
+velocity_reward_weight: 5.0
+velocity_sigma: 0.25          # was 0.15: standing still earned 77% of the velocity reward; now 14%
+min_target_speed: 1.0
+max_target_speed: 1.0
+target_velocity: Null   # fixed [vx, vy] in m/s every episode; delete this line for a random target
+joint_vel_weight: 0.0001      # write it as 0.0001: PyYAML reads 1e-4 as a string
+healthy_reward: 1.0           # was 5.0: the alive bonus outweighed walking
+height_penalty_weight: 1.5
+roll_penalty_weight: 2
+main_body: 1
+reset_noise_scale: 0.1
+min_z_threshold: 0.18
+max_z_threshold: 0.24
+ctrl_cost_weight: 0.05
+fall_cost: 400.0
+contacts_weight: 2
+min_feet_down: 2              # was 3 (hard-coded): a trot only has 2 feet down
+action_rate_weight: 0.1
+feet_air_time_weight: 5.0     # reward real steps, penalize foot taps
+target_air_time: 0.4          # seconds per swing
+max_air_time: 0.6            # seconds; a foot held up longer than this is punished every step
+stuck_air_weight: 2.0         # penalty per second over max_air_time, per foot, per step
+feet_ground_time_weight: 5.0  # the mirror of feet_air_time_weight: reward the time each foot stays DOWN
+target_ground_time: 0.4       # seconds per stance (same as target_air_time = even gait, no dragging)
+max_ground_time: 0.6          # seconds; a foot kept down longer than this is punished every step (dragging / standing still)
+stuck_ground_weight: 1.0      # penalty per second over max_ground_time, per foot, per step (the time over is capped at 1 s)
