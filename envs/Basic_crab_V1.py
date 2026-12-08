@@ -45,6 +45,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         contacts_weight: float = 1.0,
         min_feet_down: int = 3,                # contacts penalty when fewer feet than this touch the ground (2 allows a trot)
         action_rate_weight: float = 0.1,
+        joint_acc_weight: float = 1e-8,        # penalty weight on joint acceleration (jerky joints). 1e-6 cost ~49 per step for a random start, 1e-8 costs ~0.5
         feet_air_time_weight: float = 0.0,     # reward per foot landing for (air time - target_air_time); 0 = off
         target_air_time: float = 0.2,          # seconds; swings shorter than this are penalized, longer rewarded
         num_feet: int = 4,
@@ -81,6 +82,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             contacts_weight=contacts_weight,
             min_feet_down=min_feet_down,
             action_rate_weight=action_rate_weight,
+            joint_acc_weight=joint_acc_weight,
             feet_air_time_weight=feet_air_time_weight,
             target_air_time=target_air_time,
             num_feet=num_feet,
@@ -108,6 +110,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self.contacts_weight = contacts_weight
         self.min_feet_down = min_feet_down
         self.action_rate_weight = action_rate_weight
+        self.joint_acc_weight = joint_acc_weight
         self.feet_air_time_weight = feet_air_time_weight
         self.target_air_time = target_air_time
         self.num_feet = num_feet
@@ -133,6 +136,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
         # the last action (it is part of the observation, so the policy knows what the smoothing penalty compares to)
         self.prev_action = np.zeros(self.model.nu)
+        # the joint speeds from the last step, used for the joint acceleration penalty
+        self.prev_joint_vel = np.zeros(self.model.nu)
         # seconds each foot has been in the air, and which feet touched the ground last step
         self.feet_air_time = np.zeros(self.num_feet)
         self.last_contacts = np.zeros(self.num_feet, dtype=bool)
@@ -205,10 +210,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             velocity_error = np.linalg.norm(self.target_velocity - actual_velocity)
             velocity_reward = self.velocity_reward_weight * np.exp(-velocity_error**2 / self.velocity_sigma)
 
-            # joint_vel_penalty = penalty for moving the joints too fast 
-            # Discourages jittery, wasteful motion without dictating how the legs should move
-            # the joint velocity is the change in joint position divided by the time step (dt = 0.01)
-            # self.dt comes from the mujocoEnv, which is set in the xml.
+            # joint_acc_penalty = penalty for jerky joints: how fast each joint's speed changes between steps.
+            # acceleration = (this step's joint speed - last step's joint speed) / dt, and self.dt comes from MujocoEnv.
+            # Discourages jittery, wasteful motion without dictating how the legs should move.
+            # (the last line of this block saves the speeds for the next step)
             joint_vel = self.data.qvel[6:]
             joint_acc = (joint_vel - self.prev_joint_vel) / self.dt
             joint_acc_penalty = self.joint_acc_weight * np.sum(np.square(joint_acc))
@@ -223,16 +228,6 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             # action_rate_penalty = penalty for changing the action quickly
             action_rate_penalty = self.action_rate_weight * np.sum(np.square(action - self.prev_action))
-
-            # joint_acc_penalty = penalty for moving the joints too fast (target acceleration 0 for every joint).
-            # Discourages jittery, wasteful motion without dictating how the legs should move
-            # the joint acceleration is the change in joint velocity divided by the time step (dt = 0.01)
-            #self.dt comes from the mujocoEnv, which is set in the xml.
-            joint_vel = self.data.qvel[6:]
-            joint_acc = (joint_vel - self.prev_joint_vel) / self.dt
-            joint_acc_penalty = self.joint_acc_weight * np.sum(np.square(joint_acc))
-            self.prev_joint_vel = joint_vel.copy()
-
 
             # roll_penalty = penalty for rolling over
             roll, pitch, yaw = self.Quaternion2angle(
@@ -264,7 +259,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # total reward = velocity_reward + survival_time_reward - every penalty
             reward = (velocity_reward + survival_time_reward + air_time_reward - height_penalty
                       - roll_penalty - action_penalty - action_rate_penalty
-                      - contacts_penalty - joint_vel_penalty - joint_acc_penalty)
+                      - contacts_penalty - joint_acc_penalty)
             # im saveing this action for the movement smoothment
             self.prev_action = action
 
@@ -367,6 +362,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
             self.prev_action = np.zeros(self.model.nu)
+            self.prev_joint_vel = self.data.qvel[6:].copy()
             self.feet_air_time = np.zeros(self.num_feet)
             self.last_contacts = np.zeros(self.num_feet, dtype=bool)
             observation = self._get_obs(contacts=self.get_foot_contacts())
