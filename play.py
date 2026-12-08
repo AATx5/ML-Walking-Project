@@ -1,6 +1,7 @@
 from envs.Basic_crab_V1 import SpiderEnv
 import argparse, os, yaml
 import imageio
+import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
@@ -15,6 +16,7 @@ p.add_argument("--model", default="final")      # "final" or the step number of 
 p.add_argument("--video", default=None)         # a file name like clip.mp4. Leave it out to open the window
 p.add_argument("--seconds", type=int, default=20)
 p.add_argument("--sample", action="store_true") # use the random actions the policy trained with (default: its best guess)
+p.add_argument("--target", type=float, nargs=2, default=None, metavar=("VX", "VY"))  # m/s, e.g. --target 0 0.8 = left
 a = p.parse_args()
 
 run_dir = os.path.join("outputs", a.run_name)
@@ -46,16 +48,35 @@ if a.video:
 else:
     env = SpiderEnv(render_mode="human", **kwargs)
 
-obs, info = env.reset()
+def start():
+    obs, info = env.reset()
+    if a.target is not None:
+        env.target_velocity = np.array(a.target, dtype=float)
+        obs = env._get_obs(env.get_foot_contacts())   # rebuild the observation so the policy sees the new command
+    return obs
+
+obs = start()
 frames = []
 steps = a.seconds * 100          # the env runs at 100 steps per second (dt = 0.01)
+start_xy = None                  # where the robot is after a 3 s warm-up, for measuring its speed
 for step in range(steps):
     action, _states = model.predict(stats.normalize_obs(obs), deterministic=not a.sample)
     obs, reward, terminated, truncated, info = env.step(action)
     if a.video and step % 2 == 0:   # every second step = 50 frames per second
         frames.append(env.render())
     if terminated or truncated:
-        obs, info = env.reset()
+        obs = start()
+        start_xy = None             # the robot went back to the start, so the speed measurement is no longer valid
+    if step == 300:
+        start_xy = env.data.qpos[0:2].copy()
+
+# speed = straight-line distance travelled since the warm-up / time
+if start_xy is not None:
+    seconds_measured = (steps - 300) * env.dt
+    distance = np.linalg.norm(env.data.qpos[0:2] - start_xy)
+    print(f"speed: {distance / seconds_measured:.2f} m/s over the last {seconds_measured:.0f} s")
+else:
+    print("speed: not measured (the robot fell after the warm-up, or --seconds was 3 or less)")
 env.close()
 
 if a.video:
