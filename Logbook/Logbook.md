@@ -64,7 +64,7 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 **Takeaways:** maybe add more motion smoothing weight. add a step lenght reward so it takes more deliberate steps
 
 
-## Log 7 sean
+## Log 9 sean
 
 **setup:** Started on the Log 5 items. First added shared helpers: a prev_action variable (reset every episode, updated after the reward is computed) and _foot_contact(), which reads the four foot touch sensors. Fixed an ordering bug in step() where the reward was computed before the velocities existed. Then fixed the reset and the termination condition (items 4 and part of 7). Config values for this run come from configs/6_leg_walk.yaml, which override the defaults in the env file (healthy_reward 1.0, fall_cost 50, ctrl_cost_weight 0.05).
 
@@ -84,7 +84,7 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 **Next (from Log 5):** item 5 (velocity reward: standing still currently earns about 85% of the maximum at sigma 0.25, so try a smaller sigma), then item 1 (action smoothing), then items 2, 3 and 6 (foot air time, step length, no more than 3 feet down), and finally the simplified observation (7).
 
 
-## Log 8 will
+## Log 10 will
 
 **changes:**
 1. Fixed a crash from merge f4e1968 (commit 14f8c6d). The merge removed `target_velocity` and `joint_vel_weight` from `__init__` and `joint_vels` from `get_reward()`, so building the env raised `NameError`. Restored all three, made the joint velocity penalty count in the total (it was computed but never subtracted), and put `target_velocity: [0.2, 0.0]` and `joint_vel_weight: 0.0001` back in the yaml.
@@ -103,30 +103,3 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 - The contact rule mostly catches shins, not the body (the body only reaches the floor below 0.10 m, where the height check already ends it). If training gets stuck on very short episodes, try only ending on body contact.
 - Standing still pays almost as much as walking, so the current run will probably learn to stand. Use it as the baseline, then lower `healthy_reward` (5 → ~1) and `velocity_sigma` (0.15 → ~0.02) for Log 5 item 5.
 
-
-## Log 9 will
-
-**setup:** Trial run_2835335 on branch rotation-experimentation (commit 2c88816). The observation now includes tilt (gravity in the robot's frame), body velocity and the target in the robot's heading (47 values). Ground-contact termination, fixed target [0.2, 0.0], contacts_weight 1.5, PPO defaults, 16 envs, 1M steps on Unity.
-
-**observations:**
-- Training: ep_rew_mean −428 → −396 and ep_len_mean 30 → 71 steps (0.3 → 0.7 s), so almost every episode ended with the −400 fall cost. The baseline run_2831460 (before ground-contact termination) reached 1680 steps and +763.
-- The short episodes came from exploration noise, not the policy. The deterministic policy survives 2000 of 2000 steps, but the policy std only dropped from 1.0 to 0.85. Noise alone around the standing pose survives 53 steps at std 1.0, 232 at std 0.37, and all 1000 at std 0.2. Every sampled episode ended with a shin touching the ground.
-- Vibration, measured on the deterministic policy: actions reverse direction on 67% of steps (the same as random noise), only 1.71 of 4 feet are down on average, and swings last 0.02 s (taps). It moves backward at −0.32 m/s instead of +0.2.
-- Vibration was almost free. Action change cost −0.20/step against the +5.00 alive bonus. The biggest penalty was feet down (−1.96/step), which rewards keeping feet on the ground instead of stepping.
-- PPO updates were large: clip_fraction rose to 0.35 and approx_kl to 0.035, and explained_variance was only 0.22.
-
-**changes for the next trial:**
-1. A random target direction every episode at 0.2 m/s (`target_velocity` is commented out in the yaml).
-2. The previous action is now part of the observation (47 → 63), so the policy can see what the action-change penalty compares against.
-3. Feet air-time reward (weight 5, target 0.2 s, capped at 0.4 s): a 0.02 s tap costs −0.9, a 0.3 s step earns +0.5, and standing earns 0.
-4. The feet-down penalty now starts below 2 feet instead of 3 (`min_feet_down`), so a trot is allowed.
-5. `healthy_reward` 5 → 1 and `velocity_sigma` 0.15 → 0.02 (Log 5 item 5). Per step, standing now earns +1.67 and walking on target up to +6.00.
-6. `train.py`: new models start with exploration std 0.37 (`--log-std-init -1.0`) instead of 1.0. In a 4k-step test, episodes lasted 212 steps instead of 30.
-
-**takeaways:**
-- An ep_rew_mean close to −fall_cost means episodes are dying early. Check ep_len_mean before judging the policy.
-- Watch the deterministic and sampled policies separately. Here the training noise and the learned behavior caused different problems.
-- If a behavior is cheap in the reward (vibration cost 4% of the alive bonus), the policy has no reason to stop it.
-- Six changes went in at once. If the next run fails, undo them one at a time to find which one matters.
-
-**Next:** if it still vibrates, try `frame_skip` 5 → 10 (50 Hz control) and a larger PPO `batch_size` for smaller, steadier updates.
