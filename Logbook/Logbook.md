@@ -103,9 +103,57 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 - The contact rule mostly catches shins, not the body (the body only reaches the floor below 0.10 m, where the height check already ends it). If training gets stuck on very short episodes, try only ending on body contact.
 - Standing still pays almost as much as walking, so the current run will probably learn to stand. Use it as the baseline, then lower `healthy_reward` (5 → ~1) and `velocity_sigma` (0.15 → ~0.02) for Log 5 item 5.
 
-## Log 11 Andrew (in progress)
+## Log 11 will
+
+**setup:** Trial run_2835335 on branch rotation-experimentation (commit 2c88816). The observation now includes tilt (gravity in the robot's frame), body velocity and the target in the robot's heading (47 values). Ground-contact termination, fixed target [0.2, 0.0], contacts_weight 1.5, PPO defaults, 16 envs, 1M steps on Unity.
+
+**observations:**
+- Training: ep_rew_mean −428 → −396 and ep_len_mean 30 → 71 steps (0.3 → 0.7 s), so almost every episode ended with the −400 fall cost. The baseline run_2831460 (before ground-contact termination) reached 1680 steps and +763.
+- The short episodes came from exploration noise, not the policy. The deterministic policy survives 2000 of 2000 steps, but the policy std only dropped from 1.0 to 0.85. Noise alone around the standing pose survives 53 steps at std 1.0, 232 at std 0.37, and all 1000 at std 0.2. Every sampled episode ended with a shin touching the ground.
+- Vibration, measured on the deterministic policy: actions reverse direction on 67% of steps (the same as random noise), only 1.71 of 4 feet are down on average, and swings last 0.02 s (taps). It moves backward at −0.32 m/s instead of +0.2.
+- Vibration was almost free. Action change cost −0.20/step against the +5.00 alive bonus. The biggest penalty was feet down (−1.96/step), which rewards keeping feet on the ground instead of stepping.
+- PPO updates were large: clip_fraction rose to 0.35 and approx_kl to 0.035, and explained_variance was only 0.22.
+
+**changes for the next trial:**
+1. A random target direction every episode at 0.2 m/s (`target_velocity` is commented out in the yaml).
+2. The previous action is now part of the observation (47 → 63), so the policy can see what the action-change penalty compares against.
+3. Feet air-time reward (weight 5, target 0.2 s, capped at 0.4 s): a 0.02 s tap costs −0.9, a 0.3 s step earns +0.5, and standing earns 0.
+4. The feet-down penalty now starts below 2 feet instead of 3 (`min_feet_down`), so a trot is allowed.
+5. `healthy_reward` 5 → 1 and `velocity_sigma` 0.15 → 0.02 (Log 5 item 5). Per step, standing now earns +1.67 and walking on target up to +6.00.
+6. `train.py`: new models start with exploration std 0.37 (`--log-std-init -1.0`) instead of 1.0. In a 4k-step test, episodes lasted 212 steps instead of 30.
+
+**takeaways:**
+- An ep_rew_mean close to −fall_cost means episodes are dying early. Check ep_len_mean before judging the policy.
+- Watch the deterministic and sampled policies separately. Here the training noise and the learned behavior caused different problems.
+- If a behavior is cheap in the reward (vibration cost 4% of the alive bonus), the policy has no reason to stop it.
+- Six changes went in at once. If the next run fails, undo them one at a time to find which one matters.
+
+**Next:** if it still vibrates, try `frame_skip` 5 → 10 (50 Hz control) and a larger PPO `batch_size` for smaller, steadier updates.
+
+## Log 12 Andrew (in progress)
 
 **setup** The robot is being punished for having less than three feet down. While this is good at keeping it stable it is bad at encourageing it to move, and it discourages the two-by-two gait that we want
 **changes** change the punishment condition to trigger after more than 2 feet off the ground but raise the punishment. We are first going to try 3 scale factor up from 1.5
 **observation** (none yet)
 **Takeaways:** (none yet)
+
+
+## Log 13 will
+
+**changes:**
+1. PR #10 (the anti-jitter joint acceleration penalty) crashed every training run on its first step with `AttributeError: 'SpiderEnv' object has no attribute 'prev_joint_vel'`. Two more crashes were queued behind it: `joint_acc_weight` was never defined, and `joint_vel_penalty` was deleted but still subtracted in the total. The acceleration code was also pasted twice. Andrew fixed all of it in PR #11 (538c44b). After the fix the env runs, and a 4,096-step `train.py` run finishes and saves.
+2. Added `relative_velocity_sigma` (commits e317e62 and 1f891fd). When it is set, sigma = `relative_velocity_sigma` × target speed², with the target speed floored at 0.1 m/s, so the velocity reward has the same shape at any target speed. When it is left out of the yaml, the fixed `velocity_sigma` is used as before.
+
+**observations:**
+- With `target_velocity: [0.8, 0.0]` and `velocity_sigma: 0.02`, the velocity reward is 0.0000 at 0–0.2 m/s, 0.0017 at 0.4 m/s and 0.68 at 0.6 m/s, so nothing rewards the robot for starting to move. Standing earns +0.99/step (the alive bonus only) and early-training noise −1.78/step. A short test run lasted the full 2,000 steps with ep_rew_mean −3,570.
+- With `relative_velocity_sigma: 0.5` and a 0.8 m/s target, the velocity reward is 0.68 when standing, 3.03 at 0.4 m/s and 5.00 at 0.8 m/s. Standing always earns 14% and half speed 61%, whatever the target speed.
+- The first version fell back to `sigma = self.relative_velocity_sigma`, so any yaml without the new line divided by None (a TypeError on step 1). Testing both cases, with and without the setting, caught it before it was pushed.
+- The joint acceleration penalty (weight 1e-8) is small: 0 when standing, 0.09/step with noise std 0.37 and 0.34/step with std 1.0.
+- Since PR #10, only the height check ends an episode (ground-contact termination is off), and `joint_vel_weight` no longer affects the reward.
+
+**takeaways:**
+- Anything read from `self.` has to be set in `__init__` first, and reset in `reset_model` if it carries over between steps. Today's first two crashes were values read before anything set them.
+- Give every new parameter a default that keeps the old behavior, and test with and without it in the yaml.
+- When the target speed changes, sigma has to change with it (with the speed squared). A sigma tuned for 0.2 m/s gives no signal at 0.8 m/s.
+
+**Next:** add `relative_velocity_sigma: 0.5` to `6_leg_walk.yaml`. It is not in the yaml yet, so training still uses the fixed 0.02.
