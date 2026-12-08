@@ -211,7 +211,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # exp(-error^2 / sigma) turns that into a smooth reward: max at error 0, fading to 0 as the error grows.
             actual_velocity = np.array([x_velocity, y_velocity])
             velocity_error = np.linalg.norm(self.target_velocity - actual_velocity)
-            sigma = self.relative_velocity_sigma
+            sigma = self.velocity_sigma
             if self.relative_velocity_sigma is not None:
                 velocity = max(np.linalg.norm(self.target_velocity), 0.1)
                 sigma = self.relative_velocity_sigma * velocity**2
