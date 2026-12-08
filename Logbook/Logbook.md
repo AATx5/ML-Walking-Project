@@ -133,9 +133,9 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 ## Log 12 Andrew (in progress)
 
 **setup** The robot is being punished for having less than three feet down. While this is good at keeping it stable it is bad at encourageing it to move, and it discourages the two-by-two gait that we want
-**changes** change the punishment condition to trigger after more than 2 feet off the ground but raise the punishment. We are first going to try 3 scale factor up from 1.5
-**observation** (none yet)
-**Takeaways:** (none yet)
+**changes** change the punishment condition to trigger after more than 2 feet off the ground but raise the punishment. We are first going to try 2 scale factor up from 1.5. We continued the training from the model that was just standing still.
+**observation** it walks in a back-and-forth kind of motion like a strange gallop. this is an evloution from the roking it was doing from standing and because it was resumed it kept the rocking behavior
+**Takeaways:** it is really good at moveing in the one direction
 
 
 ## Log 13 will
