@@ -103,3 +103,9 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 - The contact rule mostly catches shins, not the body (the body only reaches the floor below 0.10 m, where the height check already ends it). If training gets stuck on very short episodes, try only ending on body contact.
 - Standing still pays almost as much as walking, so the current run will probably learn to stand. Use it as the baseline, then lower `healthy_reward` (5 → ~1) and `velocity_sigma` (0.15 → ~0.02) for Log 5 item 5.
 
+## Log 11 Andrew (in progress)
+
+**setup** The robot is being punished for having less than three feet down. While this is good at keeping it stable it is bad at encourageing it to move, and it discourages the two-by-two gait that we want
+**changes** change the punishment condition to trigger after more than 2 feet off the ground but raise the punishment. We are first going to try 3 scale factor up from 1.5
+**observation** (none yet)
+**Takeaways:** (none yet)
