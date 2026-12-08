@@ -23,3 +23,9 @@ min_feet_down: 2              # was 3 (hard-coded): a trot only has 2 feet down
 action_rate_weight: 0.1
 feet_air_time_weight: 5.0     # reward real steps, penalize foot taps
 target_air_time: 0.2          # seconds per swing
+max_air_time: 0.6             # seconds; a foot held up longer than this is punished every step
+stuck_air_weight: 2.0         # penalty per second over max_air_time, per foot, per step
+feet_ground_time_weight: 5.0  # the mirror of feet_air_time_weight: reward the time each foot stays DOWN
+target_ground_time: 0.2       # seconds per stance (same as target_air_time = even gait, no dragging)
+max_ground_time: 0.6          # seconds; a foot kept down longer than this is punished every step (dragging / standing still)
+stuck_ground_weight: 1.0      # penalty per second over max_ground_time, per foot, per step (the time over is capped at 1 s)
