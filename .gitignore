@@ -10,8 +10,6 @@ env/
 
 # Training outputs (models, normalization stats, logs, videos)
 outputs/
-*.zip
-*.pkl
 tb_logs/
 **/tb/
 events.out.tfevents.*
