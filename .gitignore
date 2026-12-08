@@ -25,3 +25,4 @@ slurm-*.out
 .DS_Store
 Thumbs.db
 .vscode/
+envs/__pycache__/Basic_crab_V1.cpython-312.pyc
