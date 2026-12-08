@@ -157,3 +157,10 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 - When the target speed changes, sigma has to change with it (with the speed squared). A sigma tuned for 0.2 m/s gives no signal at 0.8 m/s.
 
 **Next:** add `relative_velocity_sigma: 0.5` to `6_leg_walk.yaml`. It is not in the yaml yet, so training still uses the fixed 0.02.
+
+## Log 14 will (in progress)
+**setup** added a direction control to play.py
+
+## Log 14 Andrew (in progress)
+**setup** wants to add to the air time penalty that punishes it for having its foot down for too long. The hope is to have its foot down for the same amount it has its foot up for, giving it a symmetric stride
+
