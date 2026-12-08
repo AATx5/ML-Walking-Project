@@ -10,4 +10,4 @@ module load conda/latest
 conda activate walker
 export OMP_NUM_THREADS=1
 
-python train.py --run-name "run_${SLURM_JOB_ID}" --n-envs $SLURM_CPUS_PER_TASK --steps ${STEPS:-1000000}
+python train.py --run-name "run_${SLURM_JOB_ID}" --n-envs $SLURM_CPUS_PER_TASK --steps ${STEPS:-1000000} ${RESUME:+--resume $RESUME}
