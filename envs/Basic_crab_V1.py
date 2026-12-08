@@ -29,6 +29,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         render_mode=None,
         velocity_reward_weight: float = 4.0,   # max reward for matching the target velocity
         velocity_sigma: float = 0.15,          # how forgiving the match is (bigger = more forgiving)
+        relative_velocity_sigma: float = None,
         min_target_speed: float = 0.6,         # m/s, slowest random target
         max_target_speed: float = 1.2,         # m/s, fastest random target
         target_velocity=None,                  # [vx, vy] in m/s from the yaml; None = random target every episode
@@ -66,6 +67,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             render_mode=render_mode,
             velocity_reward_weight=velocity_reward_weight,
             velocity_sigma=velocity_sigma,
+            relative_velocity_sigma=relative_velocity_sigma,
             min_target_speed=min_target_speed,
             max_target_speed=max_target_speed,
             target_velocity=target_velocity,
@@ -92,6 +94,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         self._reset_noise_scale = reset_noise_scale
         self.velocity_reward_weight = velocity_reward_weight
         self.velocity_sigma = velocity_sigma
+        self.relative_velocity_sigma = relative_velocity_sigma
         self.min_target_speed = min_target_speed
         self.max_target_speed = max_target_speed
         # the yaml's [vx, vy] (never changes), or None to pick a random target every episode
@@ -208,7 +211,11 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # exp(-error^2 / sigma) turns that into a smooth reward: max at error 0, fading to 0 as the error grows.
             actual_velocity = np.array([x_velocity, y_velocity])
             velocity_error = np.linalg.norm(self.target_velocity - actual_velocity)
-            velocity_reward = self.velocity_reward_weight * np.exp(-velocity_error**2 / self.velocity_sigma)
+            sigma = self.relative_velocity_sigma
+            if self.relative_velocity_sigma is not None:
+                velocity = max(np.linalg.norm(self.target_velocity), 0.1)
+                sigma = self.relative_velocity_sigma * velocity**2
+            velocity_reward = self.velocity_reward_weight * np.exp(-velocity_error**2 / sigma)
 
             # joint_acc_penalty = penalty for jerky joints: how fast each joint's speed changes between steps.
             # acceleration = (this step's joint speed - last step's joint speed) / dt, and self.dt comes from MujocoEnv.
