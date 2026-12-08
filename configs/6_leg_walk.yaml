@@ -7,15 +7,15 @@ velocity_reward_weight: 5.0
 velocity_sigma: 0.15
 min_target_speed: 0.2
 max_target_speed: 0.2
-target_velocity: [0.2, 0.0]   # fixed [vx, vy] in m/s every episode; delete this line for a random target
+target_velocity: [0.8, 0.0]   # fixed [vx, vy] in m/s every episode; delete this line for a random target
 joint_vel_weight: 0.0001      # write it as 0.0001: PyYAML reads 1e-4 as a string
 healthy_reward: 5.0
 height_penalty_weight: 1.5
 roll_penalty_weight: 2
 main_body: 1
 reset_noise_scale: 0.1
-min_z_threshold: 0.22
-max_z_threshold: 0.22
+min_z_threshold: 0.18
+max_z_threshold: 0.24
 ctrl_cost_weight: 0.05
 fall_cost: 400.0
 contacts_weight: 1.5

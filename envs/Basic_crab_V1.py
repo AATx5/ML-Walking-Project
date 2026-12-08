@@ -160,7 +160,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
             # end the episode if the body drops below 0.10 m OR any part other than a foot touches the ground
             fell = self.data.qpos[2] < 0.10
-            terminated = bool(fell or self._illegal_contact())
+            terminated = bool(fell )
 
             if terminated == True:
                   reward += -self.fall_cost
@@ -204,6 +204,16 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # action_rate_penalty = penalty for changing the action quickly
             action_rate_penalty = self.action_rate_weight * np.sum(np.square(action - self.prev_action))
 
+            # joint_acc_penalty = penalty for moving the joints too fast (target acceleration 0 for every joint).
+            # Discourages jittery, wasteful motion without dictating how the legs should move
+            # the joint acceleration is the change in joint velocity divided by the time step (dt = 0.01)
+            #self.dt comes from the mujocoEnv, which is set in the xml.
+            joint_vel = self.data.qvel[6:]
+            joint_acc = (joint_vel - self.prev_joint_vel) / self.dt
+            joint_acc_penalty = self.joint_acc_weight * np.sum(np.square(joint_acc))
+            self.prev_joint_vel = joint_vel.copy()
+
+
             # roll_penalty = penalty for rolling over
             roll, pitch, yaw = self.Quaternion2angle(
                 self.data.qpos[3],
@@ -230,7 +240,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # total reward = velocity_reward + survival_time_reward - every penalty
             reward = (velocity_reward + survival_time_reward - height_penalty
                       - roll_penalty - action_penalty - action_rate_penalty
-                      - contacts_penalty - joint_vel_penalty)
+                      - contacts_penalty - joint_vel_penalty - joint_acc_penalty)
             # im saveing this action for the movement smoothment
             self.prev_action = action
 
