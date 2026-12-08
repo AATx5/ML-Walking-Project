@@ -5,7 +5,7 @@ default_camera_config:
   distance: 4.0
 velocity_reward_weight: 5.0
 velocity_sigma: 0.25          # was 0.15: standing still earned 77% of the velocity reward; now 14%
-min_target_speed: 0.2
+min_target_speed: 0.4
 max_target_speed: 1.0
 target_velocity: Null   # fixed [vx, vy] in m/s every episode; delete this line for a random target
 joint_vel_weight: 0.0001      # write it as 0.0001: PyYAML reads 1e-4 as a string
