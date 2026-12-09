@@ -250,4 +250,37 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 2. Anything a gallop needs (flight phases, standing on one foot) has to stop being punished at high speeds.
 3. Watch for in the run: if the top speed stalls around 1.3-1.5 m/s, the smoothing filter (cuts motion above ~6 Hz) may be too slow for a fast stride (try 0.5 instead of 0.3). target_ground_time 0.2 s is also longer than a 2 m/s stance (~0.1 s).
 
+## Log 18 Will
+
+**changes:**
+1. Fixed the contacts fade (the fade now multiplies the penalty inside the if). Checked before training: one foot down costs 2.00 per step at 1.0 m/s or less, 1.00 at 1.25 m/s and 0 at 1.5 m/s or more; three or four feet down is never rewarded.
+2. run_2943332: trained from scratch for 5M steps with configs/6_leg_walk_3.yaml (0.2 to 2.0 m/s, relative_velocity_sigma 0.5, contacts fade), 32 CPUs.
+
+**observations:**
+1. The reward went from 327 to 9,780, std fell from 0.37 to 0.17, explained variance stayed around 0.99 and it never fell. approx_kl ended at 0.031 and clip_fraction at 0.35, still a bit high.
+2. Speed in play.py (no noise), command straight forward, measured after a 3 s warm-up:
+
+| Command (m/s) | 0.2 | 0.5 | 1.0 | 1.25 | 1.5 | 1.75 | 2.0 |
+|---|---|---|---|---|---|---|---|
+| Speed (m/s) | 0.19 | 0.51 | 0.95 | 1.28 | 1.61 | 1.94 | 2.06 |
+
+3. Other directions: 1.0 m/s commands gave 0.95 to 1.10 m/s and 2.0 m/s commands gave 1.87 to 2.06 m/s, always within 3 degrees of the commanded heading. With --sample the speeds are almost the same (2.0 -> 1.91), so it does not rely on the noise.
+4. The gait changes with speed on its own:
+
+| Command | Feet down 0 / 1 / 2 / 3 (% of steps) | How the legs move |
+|---|---|---|
+| 0.5 m/s | 0 / 7 / 65 / 28 | front-right and rear-left stay down (95%+) and only lift for 10-20 ms taps; front-left and rear-right do real 150-200 ms swings |
+| 1.0 m/s | 0 / 12 / 64 / 23 | same as 0.5 m/s |
+| 1.5 m/s | 6 / 45 / 48 / 1 | all four legs start stepping |
+| 2.0 m/s | 17 / 59 / 25 / 0 | all four legs swing for 140-190 ms; all four feet off the ground on 17% of steps |
+
+5. At 2.0 m/s the feet land in the order rear-right, rear-left, front-right, front-left: the back pair, then the front pair, with the left foot second in both. That is the footfall order of a transverse gallop, although the timing is more evenly spread than in an animal's gallop. The body bounces more (11 mm up and down vs 2-3 mm when slow) and pitches more (4.2 degrees vs 1.4).
+6. The step rate stays around 4.2-4.8 strides per second at every speed. The robot goes faster with longer strides and flight phases, not faster steps, so the smoothing filter (~6 Hz) did not limit the top speed.
+7. At slow speeds, the 10-20 ms taps of the two planted feet are just long enough to reset the stuck_ground timer, so the planted feet partly dodge that penalty.
+
+**takeaways:**
+1. Scaling sigma with speed and fading the contacts penalty were enough for the robot to reach 2 m/s in every direction and switch to a gallop-like gait with flight phases by itself.
+2. The slow gait is still "two planted legs + two stepping legs", not a trot. One idea: only reset the ground timer after a foot has been up for a minimum time (for example 50 ms), so taps no longer count as lifting the foot.
+3. The footfall order comes from contact sensors; watch the video at 2.0 m/s to confirm what the gait looks like.
+
 
