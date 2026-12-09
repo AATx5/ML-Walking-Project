@@ -269,7 +269,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # stuck_air_penalty = penalty for a foot that stays in the air longer than max_air_time.
             # It is charged every step and grows the longer the foot stays up, so a raised leg gets expensive fast.
             # (feet_air_time was just updated by the line above: it is 0 for feet on the ground)
-            stuck_air_penalty = self.stuck_air_weight * np.sum(np.maximum(self.feet_air_time - self.max_air_time, 0.0))
+            stuck_air_penalty = self.stuck_air_weight * np.sum(np.minimum(np.maximum(self.feet_air_time - self.max_air_time, 0.0), 1.0))
 
             # ground_time_reward = the mirror of air_time_reward: how long each foot stays DOWN before it lifts off.
             # Using the same target time as the air time makes the gait even (time up = time down), with no dragging
