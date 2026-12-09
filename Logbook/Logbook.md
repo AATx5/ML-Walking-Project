@@ -197,4 +197,39 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 3. A penalty that keeps growing needs a cap. Once a foot has been up about 2.6 s, collapsing on purpose (-400 fall cost) is cheaper than ~100 steps of stuck_air: the learn-to-die trap again.
 4. Next run: timing targets back to 0.2 s, cap stuck_air, train from scratch for 5M steps.
 
+## Log 16 Will
+
+**changes:**
+1. run_2938524: trained from scratch for 5M steps with configs/6_leg_walk_2.yaml (timing targets back to 0.2 s, stuck_air capped), batch_size 1024 and 32 CPUs.
+2. Added a smoothing filter on the servo targets in step(): smooth_target = 0.3 x (new target) + 0.7 x (last smooth_target). The servos get smooth_target instead of the raw action, it resets to zeros (the standing pose) every episode, and it is added to the observation (63 -> 79 values).
+3. run_2940998: trained from scratch for 5M steps with the smoothing filter, same yaml.
+
+**observations:**
+1. run_2938524 barely moved in play.py: commanded 1.0 m/s, it went 0.06 m/s. With the training noise on (--sample) it went 0.91 m/s. Its speed grew with the amount of noise: 0.06 m/s with no noise, 0.26 with 25%, 0.54 with 50%, 0.78 with 75%, 0.91 with 100%. The noise was the motor.
+2. Smoothed noise of the same size only gave 0.40 m/s, so the fast vibration did over half the work.
+3. With noise on, the servo targets changed direction on 64% of steps and the front-right and rear-left feet lifted off about 21 times per second. Vibrating earned 95% of the velocity reward (+4.77 of 5) and lost only ~1.9 per step in penalties, so PPO had no reason to drop the noise (std only fell from 0.37 to 0.20 in 5M steps).
+4. The actuators are stiff position servos (kp 40) that get a new target every 10 ms (100 Hz), so fresh random noise every step reached the legs as jitter.
+5. The smoothing filter shrinks the target's jump per step from 7.7 to 1.8 degrees with training-sized noise.
+6. run_2940998: the reward went from -270 to 10,600 (run_2938524 ended at 7,330). std fell from 0.37 to 0.15, explained variance stayed at 0.99, and it never fell.
+7. run_2940998 in play.py (no noise), measured after a 3 s warm-up:
+
+| Command (m/s) | Speed (m/s) | Heading error |
+|---|---|---|
+| forward 0.8 | 0.83 | 0 deg |
+| backward 0.8 | 0.80 | 1 deg |
+| left 0.8 | 0.84 | 0 deg |
+| right 0.8 | 0.80 | 1 deg |
+| forward 0.4 | 0.39 | 1 deg |
+| forward 1.0 | 1.01 | 1 deg |
+
+8. With --sample the speeds are nearly the same (0.79 for every 0.8 command), so the robot now walks on its own and does not need the noise.
+9. approx_kl climbed to 0.033 and clip_fraction to 0.375 by 5M steps, above the usual ~0.02 and ~0.3.
+
+**takeaways:**
+1. If play.py looks different with and without --sample, the policy is using the noise as its gait. To check, scale the noise and see whether the speed follows it.
+2. Fast servos plus brand-new random noise every step make vibrating an easy local optimum. Smoothing the targets removes it physically, which works better than trying to penalize it.
+3. Anything hidden that changes what an action does (here smooth_target) has to be in the observation.
+4. Models trained before commit 8abd1d8 (63 observations) cannot be replayed with the new env. To watch them, check out an older commit.
+5. If approx_kl keeps rising in longer runs, lower the learning rate or n_epochs.
+
 
