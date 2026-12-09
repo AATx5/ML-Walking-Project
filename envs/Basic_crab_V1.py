@@ -263,9 +263,8 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             roll_penalty = abs(roll) * self.roll_penalty_weight
             # contacts_penalty = penalty for each foot short of min_feet_down (2 allows a trot: diagonal pairs swap)
             fade = np.clip((1.5 - np.linalg.norm(self.target_velocity)) / 0.5, 0.0, 1.0)   # full at ≤1.0 m/s, off at ≥1.5 m/s
-            contacts_penalty = fade * self.contacts_weight * (self.min_feet_down - np.sum(contacts))
             if np.sum(contacts) < self.min_feet_down:
-                  contacts_penalty = self.contacts_weight * (self.min_feet_down - np.sum(contacts))
+                  contacts_penalty = fade * self.contacts_weight * (self.min_feet_down - np.sum(contacts))
             else:
                   contacts_penalty = 0
 

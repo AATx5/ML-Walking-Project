@@ -232,4 +232,22 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 4. Models trained before commit 8abd1d8 (63 observations) cannot be replayed with the new env. To watch them, check out an older commit.
 5. If approx_kl keeps rising in longer runs, lower the learning rate or n_epochs.
 
+## Log 17 Will
+
+**changes:**
+1. New branch high-speed-range (merged into main in PR #15) and a new config, configs/6_leg_walk_3.yaml: random speeds from 0.2 to 2.0 m/s (was 0.4 to 1.0), to see whether the robot learns to gallop at high speed.
+2. Added relative_velocity_sigma (0.5 in the yaml) back to the env: sigma = relative_velocity_sigma x max(target speed, 0.3)^2, so sigma grows with the commanded speed. velocity_sigma is no longer used.
+3. Added a fade to the contacts penalty: the full penalty at commands of 1.0 m/s or less, fading to 0 at 1.5 m/s or more, so a gallop can have one foot or no feet on the ground.
+
+**observations (checked before training):**
+1. With the old fixed sigma (0.25), standing still at a 0.2 m/s command earned 85% of the velocity reward, and moving at 1.0 m/s with a 2.0 m/s command earned 1.8%, so there was no signal to speed up.
+2. With relative_velocity_sigma 0.5, standing still earns 14% and half speed earns 61% at both 0.7 and 2.0 m/s. At 0.2 m/s the 0.3 floor makes it 41% for standing and 80% for half speed.
+3. The first version of the fade did not apply. The old if/else right below it overwrote contacts_penalty, so one foot down still cost 2.00 per step at every speed (checked from 0.6 to 1.8 m/s). The fade has to multiply the penalty inside the if. Outside the if, (min_feet_down - feet down) goes negative with 3 or 4 feet down, which would reward planted feet.
+4. 2.0 m/s is roughly where animals with ~0.22 m legs switch from a trot to a gallop (Froude number about 1.9), so a gallop may only show up near the top of the range.
+
+**takeaways:**
+1. Before a long run, check new reward terms by calling get_reward with made-up states (a speed, how many feet are down). It catches bugs in seconds instead of after 5M steps.
+2. Anything a gallop needs (flight phases, standing on one foot) has to stop being punished at high speeds.
+3. Watch for in the run: if the top speed stalls around 1.3-1.5 m/s, the smoothing filter (cuts motion above ~6 Hz) may be too slow for a fast stride (try 0.5 instead of 0.3). target_ground_time 0.2 s is also longer than a 2 m/s stance (~0.1 s).
+
 
