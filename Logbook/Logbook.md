@@ -163,4 +163,38 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 **takeaways:**
 1. This will be useful for a demonstration
 
+## Log 15 Will
+
+**changes:**
+1. Trained a new model from scratch (no resume) with configs/6_leg_walk_1.yaml: a random direction every episode, a random speed between 0.4 and 1.0 m/s, and velocity_sigma 0.25. The minimum speed went from 0.2 to 0.4 because at 0.2 m/s, standing still earns 85% of the velocity reward and walking backward still earns 53%.
+2. Doubled target_air_time and target_ground_time from 0.2 to 0.4 s.
+3. Run: run_2899183, 1M timesteps.
+
+**observations:**
+1. The reward went from -4550 to -1840 per episode and was still climbing fast at the end. The exploration noise (std) only dropped from 0.37 to 0.35, so 1M steps is early.
+2. In play.py the robot moves for about a second, then freezes on the front-right and rear-left feet with the front-left foot held up for 10+ seconds (3 of 4 test episodes). Speed: 0.08 m/s against a 0.65 m/s target.
+3. With the training noise on (play.py --sample), the same model moves at 0.67 m/s against a 0.65 m/s target, but no foot touches the ground on 46% of steps and each foot lifts off about 8 times per second. It is bouncing, not stepping. The "gait" is the random noise, not something the policy learned.
+4. Reward per step, after the first second:
+
+| Term | With noise (training) | Without noise (play.py) |
+|---|---|---|
+| velocity | +2.98 | +1.46 |
+| healthy | +1.00 | +1.00 |
+| contacts | -2.61 | -0.08 |
+| air time + ground time | -0.92 | -0.43 |
+| action rate | -0.43 | -0.01 |
+| stuck_air | 0.00 | -8.76 |
+| stuck_ground | 0.00 | -1.53 |
+| total | -0.27 | -8.41 |
+
+5. The frozen foot never happens during training, because the noise always knocks a raised foot back down. The policy has never felt the stuck_air penalty.
+6. stuck_air has no cap (stuck_ground is capped at 1 s over the limit). With a foot up for 10 s it costs -18.6 per step, almost 4x the full velocity reward (5).
+7. The previous run (run_2898046: 0.2 m/s, 0.2 s timing targets) had the same bouncing gait and the same frozen foot. Its +2390 reward came from 0.2 m/s being so forgiving.
+
+**takeaways:**
+1. Watch play.py with and without --sample. If they look different, the policy is riding the noise and needs more training.
+2. A foot can only sweep about 0.2 m under the body, so at 1 m/s a stance can last about 0.2 s. A 0.4 s stance target is impossible at fast commands (faster walking needs shorter stances), so go back to 0.2 s.
+3. A penalty that keeps growing needs a cap. Once a foot has been up about 2.6 s, collapsing on purpose (-400 fall cost) is cheaper than ~100 steps of stuck_air: the learn-to-die trap again.
+4. Next run: timing targets back to 0.2 s, cap stuck_air, train from scratch for 5M steps.
+
 
