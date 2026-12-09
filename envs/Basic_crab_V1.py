@@ -154,6 +154,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
         # the last action (it is part of the observation, so the policy knows what the smoothing penalty compares to)
         self.prev_action = np.zeros(self.model.nu)
+        self.smooth_target = np.zeros(self.model.nu)
         # the joint speeds from the last step, used for the joint acceleration penalty
         self.prev_joint_vel = np.zeros(self.model.nu)
         # seconds each foot has been in the air, and which feet touched the ground last step
@@ -170,10 +171,10 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
 
     def step(self, action):
             #limits the action scale to 60% of the max torque, so the robot doesn't just slam its legs around
-            target = 0.6 * action
+            self.smooth_target = 0.3 * (0.6 * action) + 0.7 * self.smooth_target
             
             #simulate the environment for a number of frames defined by frame_skip
-            self.do_simulation(target, self.frame_skip)
+            self.do_simulation(self.smooth_target, self.frame_skip)
 
             contacts = self.get_foot_contacts()
 
@@ -377,7 +378,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # the action the policy just took: without it the policy cannot know what the
             # smoothing penalty (action - prev_action) will compare its next action to
             last_action = self.prev_action
-
+            smooth_target = self.smooth_target
             return np.concatenate((position, velocity, body_spin, gravity, body_velocity, command, contacts, last_action))
 
     def _foot_contacts(self):
@@ -421,6 +422,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
                 self.target_velocity = speed * np.array([np.cos(angle), np.sin(angle)])
 
             self.prev_action = np.zeros(self.model.nu)
+            self.smooth_target = np.zeros(self.model.nu)
             self.prev_joint_vel = self.data.qvel[6:].copy()
             self.feet_air_time = np.zeros(self.num_feet)
             self.feet_ground_time = np.zeros(self.num_feet)
