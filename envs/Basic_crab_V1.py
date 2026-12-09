@@ -170,7 +170,6 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
         )
 
     def step(self, action):
-            #limits the action scale to 60% of the max torque, so the robot doesn't just slam its legs around
             self.smooth_target = 0.3 * (0.6 * action) + 0.7 * self.smooth_target
             
             #simulate the environment for a number of frames defined by frame_skip
@@ -379,7 +378,7 @@ class SpiderEnv(MujocoEnv, utils.EzPickle):
             # smoothing penalty (action - prev_action) will compare its next action to
             last_action = self.prev_action
             smooth_target = self.smooth_target
-            return np.concatenate((position, velocity, body_spin, gravity, body_velocity, command, contacts, last_action))
+            return np.concatenate((position, velocity, body_spin, gravity, body_velocity, command, contacts, last_action, smooth_target))
 
     def _foot_contacts(self):
           names = ["front_left", "front_right", "rear_left", "rear_right"]
