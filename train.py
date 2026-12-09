@@ -63,7 +63,7 @@ def main():
                          tensorboard_log=os.path.join(run_dir, "tb"))
     else:
         env = VecNormalize(env, norm_obs=True, norm_reward=True)
-        model = PPO("MlpPolicy", env, device="cpu", verbose=1,
+        model = PPO("MlpPolicy", env, batch_size=1024, device="cpu", verbose=1,
                     policy_kwargs=dict(log_std_init=a.log_std_init),
                     tensorboard_log=os.path.join(run_dir, "tb"))
     # reset_num_timesteps=False keeps the step counter going when resuming
