@@ -5,3 +5,4 @@ pyyaml
 tensorboard
 imageio
 moviepy
+gradio
