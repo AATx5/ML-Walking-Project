@@ -13,7 +13,8 @@ Experiments to try:
 The first experiment that I tried, the legs were really stif,f and it really just stayed as it spawned in andidn'tnt move
 
 **Takeaways:**
-- loosen up the kp value in the xml file for more fluid movements
+- loosen up the kp value in the xml file for more fluid movements it is currently at 40 with a joint dampining(kv) of 1 and a force range of 20
+- if you lower the kp it will make the legs looser, but it is smart to increase the kv value
 
 ## Log 2 andrew
 **setup:Second experimentant was with a lot more flex to the joints, so they weren't as stiff.
