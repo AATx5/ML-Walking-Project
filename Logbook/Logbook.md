@@ -158,129 +158,73 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 
 **observations:**
 1. When commanded for 0.8m/s north, the robot travels exactly 0.8m/s. This is what it was trained on initially. The robot travels worse going east and west, and especially bad south.
-2. The reported velocities look correct
+2. The reported velocities look correct from a visual perspective.
 
 **takeaways:**
-1. This will be useful for a demonstration
+1. This will be useful for a demonstration in gradio, where the slider input the target velocities insteadof from the terminal.
 
 ## Log 15 Will
 
 **changes:**
-1. Trained a new model from scratch (no resume) with configs/6_leg_walk_1.yaml: a random direction every episode, a random speed between 0.4 and 1.0 m/s, and velocity_sigma 0.25. The minimum speed went from 0.2 to 0.4 because at 0.2 m/s, standing still earns 85% of the velocity reward and walking backward still earns 53%.
+1. Trained a new model from scratch with 6_leg_walk_1.yaml: a random direction every episode, a random speed between 0.4 and 1.0 m/s, and velocity_sigma 0.25. The minimum speed went from 0.2 to 0.4 because at 0.2 m/s, standing still earns 85% of the velocity reward and walking backward still earns 53%.
 2. Doubled target_air_time and target_ground_time from 0.2 to 0.4 s.
-3. Run: run_2899183, 1M timesteps.
 
 **observations:**
 1. The reward went from -4550 to -1840 per episode and was still climbing fast at the end. The exploration noise (std) only dropped from 0.37 to 0.35, so 1M steps is early.
-2. In play.py the robot moves for about a second, then freezes on the front-right and rear-left feet with the front-left foot held up for 10+ seconds (3 of 4 test episodes). Speed: 0.08 m/s against a 0.65 m/s target.
-3. With the training noise on (play.py --sample), the same model moves at 0.67 m/s against a 0.65 m/s target, but no foot touches the ground on 46% of steps and each foot lifts off about 8 times per second. It is bouncing, not stepping. The "gait" is the random noise, not something the policy learned.
-4. Reward per step, after the first second:
-
-| Term | With noise (training) | Without noise (play.py) |
-|---|---|---|
-| velocity | +2.98 | +1.46 |
-| healthy | +1.00 | +1.00 |
-| contacts | -2.61 | -0.08 |
-| air time + ground time | -0.92 | -0.43 |
-| action rate | -0.43 | -0.01 |
-| stuck_air | 0.00 | -8.76 |
-| stuck_ground | 0.00 | -1.53 |
-| total | -0.27 | -8.41 |
-
+2. The robot moves for about a second, then freezes on the front-right and rear-left feet with the front-left foot held up for 10+ seconds. Speed: 0.08 m/s against a 0.65 m/s target.
 5. The frozen foot never happens during training, because the noise always knocks a raised foot back down. The policy has never felt the stuck_air penalty.
 6. stuck_air has no cap (stuck_ground is capped at 1 s over the limit). With a foot up for 10 s it costs -18.6 per step, almost 4x the full velocity reward (5).
-7. The previous run (run_2898046: 0.2 m/s, 0.2 s timing targets) had the same bouncing gait and the same frozen foot. Its +2390 reward came from 0.2 m/s being so forgiving.
+7. The previous run (0.2 m/s, 0.2 s timing targets) had the same bouncing gait and the same frozen foot. Its +2390 reward came from 0.2 m/s being so forgiving.
 
 **takeaways:**
-1. Watch play.py with and without --sample. If they look different, the policy is riding the noise and needs more training.
-2. A foot can only sweep about 0.2 m under the body, so at 1 m/s a stance can last about 0.2 s. A 0.4 s stance target is impossible at fast commands (faster walking needs shorter stances), so go back to 0.2 s.
-3. A penalty that keeps growing needs a cap. Once a foot has been up about 2.6 s, collapsing on purpose (-400 fall cost) is cheaper than ~100 steps of stuck_air: the learn-to-die trap again.
-4. Next run: timing targets back to 0.2 s, cap stuck_air, train from scratch for 5M steps.
+1. A foot can only sweep about 0.2 m under the body, so at 1 m/s a stance can last about 0.2 s. A 0.4 s stance target is impossible at fast commands (faster walking needs shorter stances), so go back to 0.2 s.
+2. A penalty that keeps growing needs a cap. Once a foot has been up about 2.6 s, collapsing on purpose (-400 fall cost) is cheaper than 100 steps of stuck_air: the learn-to-die trap again.
+3. Next run: timing targets back to 0.2 s, cap stuck_air, train from scratch for 5M steps.
 
 ## Log 16 Will
 
 **changes:**
-1. run_2938524: trained from scratch for 5M steps with configs/6_leg_walk_2.yaml (timing targets back to 0.2 s, stuck_air capped), batch_size 1024 and 32 CPUs.
-2. Added a smoothing filter on the servo targets in step(): smooth_target = 0.3 x (new target) + 0.7 x (last smooth_target). The servos get smooth_target instead of the raw action, it resets to zeros (the standing pose) every episode, and it is added to the observation (63 -> 79 values).
-3. run_2940998: trained from scratch for 5M steps with the smoothing filter, same yaml.
+1. New run trained from scratch for 5M steps with configs/6_leg_walk_2.yaml (timing targets at 0.2 s, stuck_air capped), batch_size is now 1024.
+2. Added a smoothing filter to reduce PPO noise: smooth_target = 0.3 x (new target) + 0.7 x (prev smooth_target). The servos get smooth_target instead of the raw action, it resets to zeros every episode, and it is added to the observation space (now 79 values).
+3. Second new run trained from scratch for 5M steps with the smoothing filter, same yaml.
 
 **observations:**
-1. run_2938524 barely moved in play.py: commanded 1.0 m/s, it went 0.06 m/s. With the training noise on (--sample) it went 0.91 m/s. Its speed grew with the amount of noise: 0.06 m/s with no noise, 0.26 with 25%, 0.54 with 50%, 0.78 with 75%, 0.91 with 100%. The noise was the motor.
-2. Smoothed noise of the same size only gave 0.40 m/s, so the fast vibration did over half the work.
-3. With noise on, the servo targets changed direction on 64% of steps and the front-right and rear-left feet lifted off about 21 times per second. Vibrating earned 95% of the velocity reward (+4.77 of 5) and lost only ~1.9 per step in penalties, so PPO had no reason to drop the noise (std only fell from 0.37 to 0.20 in 5M steps).
-4. The actuators are stiff position servos (kp 40) that get a new target every 10 ms (100 Hz), so fresh random noise every step reached the legs as jitter.
-5. The smoothing filter shrinks the target's jump per step from 7.7 to 1.8 degrees with training-sized noise.
-6. run_2940998: the reward went from -270 to 10,600 (run_2938524 ended at 7,330). std fell from 0.37 to 0.15, explained variance stayed at 0.99, and it never fell.
-7. run_2940998 in play.py (no noise), measured after a 3 s warm-up:
-
-| Command (m/s) | Speed (m/s) | Heading error |
-|---|---|---|
-| forward 0.8 | 0.83 | 0 deg |
-| backward 0.8 | 0.80 | 1 deg |
-| left 0.8 | 0.84 | 0 deg |
-| right 0.8 | 0.80 | 1 deg |
-| forward 0.4 | 0.39 | 1 deg |
-| forward 1.0 | 1.01 | 1 deg |
-
-8. With --sample the speeds are nearly the same (0.79 for every 0.8 command), so the robot now walks on its own and does not need the noise.
-9. approx_kl climbed to 0.033 and clip_fraction to 0.375 by 5M steps, above the usual ~0.02 and ~0.3.
+1. First run: Barely moved in play.py, commanded 1.0 m/s and it went 0.06 m/s. With the training noise on (--sample) it went 0.91 m/s. Its speed grew with the amount of noise, mening the noise ws the motor in each leg.
+2. With noise on, vibrating earned 95% of the velocity reward (+4.77 of 5) and lost only ~1.9 per step in penalties, so PPO had no reason to drop the noise (std only fell from 0.37 to 0.20 in 5M steps).
+3. Second run: the reward went from -270 to 10,600 (first run ended at 7,330). std fell from 0.37 to 0.15, explained variance stayed at 0.99, and it never fell.
+4. approx_kl climbed to 0.033 and clip_fraction to 0.375 by 5M steps, above the usual ~0.02 and ~0.3.
 
 **takeaways:**
-1. If play.py looks different with and without --sample, the policy is using the noise as its gait. To check, scale the noise and see whether the speed follows it.
-2. Fast servos plus brand-new random noise every step make vibrating an easy local optimum. Smoothing the targets removes it physically, which works better than trying to penalize it.
-3. Anything hidden that changes what an action does (here smooth_target) has to be in the observation.
-4. Models trained before commit 8abd1d8 (63 observations) cannot be replayed with the new env. To watch them, check out an older commit.
-5. If approx_kl keeps rising in longer runs, lower the learning rate or n_epochs.
+1. Fast servos plus brand-new random noise every step make vibrating an easy local optimum. Smoothing the targets removes it physically, which works better than trying to penalize it.
+2. Anything hidden that changes what an action does (like smooth_target) has to be in the observation space
 
 ## Log 17 Will
 
 **changes:**
-1. New branch high-speed-range (merged into main in PR #15) and a new config, configs/6_leg_walk_3.yaml: random speeds from 0.2 to 2.0 m/s (was 0.4 to 1.0), to see whether the robot learns to gallop at high speed.
-2. Added relative_velocity_sigma (0.5 in the yaml) back to the env: sigma = relative_velocity_sigma x max(target speed, 0.3)^2, so sigma grows with the commanded speed. velocity_sigma is no longer used.
+1. New branch "high-speed-range" and a new config, 6_leg_walk_3.yaml: random speeds from 0.2 to 2.0 m/s (was 0.4 to 1.0), to see whether the robot learns to gallop at high speed.
+2. Added relative_velocity_sigma (0.5 in the yaml) back to the env: sigma = relative_velocity_sigma * max(target speed, 0.3)^2, so sigma grows with the commanded speed.
 3. Added a fade to the contacts penalty: the full penalty at commands of 1.0 m/s or less, fading to 0 at 1.5 m/s or more, so a gallop can have one foot or no feet on the ground.
 
 **observations (checked before training):**
 1. With the old fixed sigma (0.25), standing still at a 0.2 m/s command earned 85% of the velocity reward, and moving at 1.0 m/s with a 2.0 m/s command earned 1.8%, so there was no signal to speed up.
 2. With relative_velocity_sigma 0.5, standing still earns 14% and half speed earns 61% at both 0.7 and 2.0 m/s. At 0.2 m/s the 0.3 floor makes it 41% for standing and 80% for half speed.
-3. The first version of the fade did not apply. The old if/else right below it overwrote contacts_penalty, so one foot down still cost 2.00 per step at every speed (checked from 0.6 to 1.8 m/s). The fade has to multiply the penalty inside the if. Outside the if, (min_feet_down - feet down) goes negative with 3 or 4 feet down, which would reward planted feet.
-4. 2.0 m/s is roughly where animals with ~0.22 m legs switch from a trot to a gallop (Froude number about 1.9), so a gallop may only show up near the top of the range.
 
 **takeaways:**
-1. Before a long run, check new reward terms by calling get_reward with made-up states (a speed, how many feet are down). It catches bugs in seconds instead of after 5M steps.
-2. Anything a gallop needs (flight phases, standing on one foot) has to stop being punished at high speeds.
-3. Watch for in the run: if the top speed stalls around 1.3-1.5 m/s, the smoothing filter (cuts motion above ~6 Hz) may be too slow for a fast stride (try 0.5 instead of 0.3). target_ground_time 0.2 s is also longer than a 2 m/s stance (~0.1 s).
+1. Anything a gallop needs (flight time, standing on one foot) has to stop being punished at high speeds.
 
 ## Log 18 Will
 
 **changes:**
-1. Fixed the contacts fade (the fade now multiplies the penalty inside the if). Checked before training: one foot down costs 2.00 per step at 1.0 m/s or less, 1.00 at 1.25 m/s and 0 at 1.5 m/s or more; three or four feet down is never rewarded.
-2. run_2943332: trained from scratch for 5M steps with configs/6_leg_walk_3.yaml (0.2 to 2.0 m/s, relative_velocity_sigma 0.5, contacts fade), 32 CPUs.
+1. run_2943332: trained from scratch for 5M steps with configs/6_leg_walk_3.yaml (0.2 to 2.0 m/s, relative_velocity_sigma 0.5, contacts fade)
 
 **observations:**
-1. The reward went from 327 to 9,780, std fell from 0.37 to 0.17, explained variance stayed around 0.99 and it never fell. approx_kl ended at 0.031 and clip_fraction at 0.35, still a bit high.
-2. Speed in play.py (no noise), command straight forward, measured after a 3 s warm-up:
-
-| Command (m/s) | 0.2 | 0.5 | 1.0 | 1.25 | 1.5 | 1.75 | 2.0 |
-|---|---|---|---|---|---|---|---|
-| Speed (m/s) | 0.19 | 0.51 | 0.95 | 1.28 | 1.61 | 1.94 | 2.06 |
-
-3. Other directions: 1.0 m/s commands gave 0.95 to 1.10 m/s and 2.0 m/s commands gave 1.87 to 2.06 m/s, always within 3 degrees of the commanded heading. With --sample the speeds are almost the same (2.0 -> 1.91), so it does not rely on the noise.
-4. The gait changes with speed on its own:
-
-| Command | Feet down 0 / 1 / 2 / 3 (% of steps) | How the legs move |
-|---|---|---|
-| 0.5 m/s | 0 / 7 / 65 / 28 | front-right and rear-left stay down (95%+) and only lift for 10-20 ms taps; front-left and rear-right do real 150-200 ms swings |
-| 1.0 m/s | 0 / 12 / 64 / 23 | same as 0.5 m/s |
-| 1.5 m/s | 6 / 45 / 48 / 1 | all four legs start stepping |
-| 2.0 m/s | 17 / 59 / 25 / 0 | all four legs swing for 140-190 ms; all four feet off the ground on 17% of steps |
-
-5. At 2.0 m/s the feet land in the order rear-right, rear-left, front-right, front-left: the back pair, then the front pair, with the left foot second in both. That is the footfall order of a transverse gallop, although the timing is more evenly spread than in an animal's gallop. The body bounces more (11 mm up and down vs 2-3 mm when slow) and pitches more (4.2 degrees vs 1.4).
-6. The step rate stays around 4.2-4.8 strides per second at every speed. The robot goes faster with longer strides and flight phases, not faster steps, so the smoothing filter (~6 Hz) did not limit the top speed.
-7. At slow speeds, the 10-20 ms taps of the two planted feet are just long enough to reset the stuck_ground timer, so the planted feet partly dodge that penalty.
+1. The reward went from 327 to 9,780, std fell from 0.37 to 0.17, explained variance stayed around 0.99 and it never fell. approx_kl ended at 0.031 and clip_fraction at 0.35.
+2. Commanded speeds match almost perfectly when moving north and east, and are a little bit off when moving south and west (often 1.87m/s when commanded 2.0m/s).
+3. The gait changes with speed on its own.
+4. The step rate stays around 4.2-4.8 strides per second at every speed. The robot goes faster with longer strides and flight phases, not faster steps, so the smoothing filter (about 6 Hz) did not limit the top speed.
 
 **takeaways:**
-1. Scaling sigma with speed and fading the contacts penalty were enough for the robot to reach 2 m/s in every direction and switch to a gallop-like gait with flight phases by itself.
-2. The slow gait is still "two planted legs + two stepping legs", not a trot. One idea: only reset the ground timer after a foot has been up for a minimum time (for example 50 ms), so taps no longer count as lifting the foot.
-3. The footfall order comes from contact sensors; watch the video at 2.0 m/s to confirm what the gait looks like.
+1. Scaling sigma with speed and fading the contacts penalty were enough for the robot to reach 2 m/s in every direction and switch to a gallop by itself.
+2. At slow speeds, the robot still drags two of its feet while the other two do the walking. We cold potentially only reset the ground timer after a foot has been up for a certain time, so taps no longer count as lifting the foot.
 
 
