@@ -13,7 +13,8 @@ Experiments to try:
 The first experiment that I tried, the legs were really stif,f and it really just stayed as it spawned in andidn'tnt move
 
 **Takeaways:**
-- loosen up the kp value in the xml file for more fluid movements
+- loosen up the kp value in the xml file for more fluid movements it is currently at 40 with a joint dampining(kv) of 1 and a force range of 20
+- if you lower the kp it will make the legs looser, but it is smart to increase the kv value
 
 ## Log 2 andrew
 **setup:Second experimentant was with a lot more flex to the joints, so they weren't as stiff.
@@ -227,4 +228,24 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 1. Scaling sigma with speed and fading the contacts penalty were enough for the robot to reach 2 m/s in every direction and switch to a gallop by itself.
 2. At slow speeds, the robot still drags two of its feet while the other two do the walking. We cold potentially only reset the ground timer after a foot has been up for a certain time, so taps no longer count as lifting the foot.
 
+## Log 19 andrew
+**setup** Tried to make the robot move at 3m/s with a new running style as the old style is a bit restrictive
+
+**observation** after 4M timesteps it was only able to achive .78 m/s at a target of 3 so this is a pretty poor attempt
+
+**Takeaways:** if the training is seeiming to drop off at a certin point it is important to train it to behave a different way to get a more desired outcome. for example it needs a different reward structure to learn how to move like a gazelle
+
+## Log 20 andrew
+**setup** i made the robot exploration std init 1 up from -1 and it moves around alot and terminates a lot more but it looks very promising
+
+**observation** after 4M timesteps it still has a very bad reward but it is climbing steadly. it also dosent survive every run unlike the last best model but the gait is more inspired and fluid
+
+**Takeaways:** keep training and watch to see if it is behaving as expected
+
+## Log 21 andrew
+**setup** ran it for a few runs. 7M was the best. It is currently at 9M
+
+**observation** at 9M it is is still running well most of the time but it has more trouble turning than the 7m model and it termanated a bit more
+
+**Takeaways:** keep training and watch to see if it is behaving as expected, it might be best to roll it back lets see
 
