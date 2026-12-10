@@ -291,10 +291,17 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 
 **Takeaways:** if the training is seeiming to drop off at a certin point it is important to train it to behave a different way to get a more desired outcome. for example it needs a different reward structure to learn how to move like a gazelle
 
-## Log 19 andrew
+## Log 20 andrew
 **setup** i made the robot exploration std init 1 up from -1 and it moves around alot and terminates a lot more but it looks very promising
 
 **observation** after 4M timesteps it still has a very bad reward but it is climbing steadly. it also dosent survive every run unlike the last best model but the gait is more inspired and fluid
 
 **Takeaways:** keep training and watch to see if it is behaving as expected
+
+## Log 21 andrew
+**setup** ran it for a few runs. 7M was the best. It is currently at 9M
+
+**observation** at 9M it is is still running well most of the time but it has more trouble turning than the 7m model and it termanated a bit more
+
+**Takeaways:** keep training and watch to see if it is behaving as expected, it might be best to roll it back lets see
 
