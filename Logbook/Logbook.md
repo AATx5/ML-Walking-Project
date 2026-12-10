@@ -284,4 +284,10 @@ The first experiment that I tried, the legs were really stif,f and it really jus
 2. The slow gait is still "two planted legs + two stepping legs", not a trot. One idea: only reset the ground timer after a foot has been up for a minimum time (for example 50 ms), so taps no longer count as lifting the foot.
 3. The footfall order comes from contact sensors; watch the video at 2.0 m/s to confirm what the gait looks like.
 
+## Log 19 andrew
+**setup** Tried to make the robot move at 3m/s with a new running style as the old style is a bit restrictive
+
+**observation** after 4M timesteps it was only able to achive .78 m/s at a target of 3 so this is a pretty poor attempt
+
+**Takeaways:** if the training is seeiming to drop off at a certin point it is important to train it to behave a different way to get a more desired outcome. for example it needs a different reward structure to learn how to move like a gazelle
 
